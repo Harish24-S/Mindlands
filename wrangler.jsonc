@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mindlands",
+  "compatibility_date": "2026-12-17",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist",
+    // SPA fallback: unknown paths serve index.html with a 200 (replaces the old public/_redirects).
+    "not_found_handling": "single-page-application"
+  }
+}

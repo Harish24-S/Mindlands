@@ -33,7 +33,7 @@ Copy `.env.example` to `.env` and set `VITE_SITE_URL` (used for canonical URLs a
    - `VITE_SITE_URL=https://your-domain.com`
    - `VITE_CONTACT_EMAIL=you@your-domain.com`
    - `VITE_ADS_ENABLED=false` (flip to `true` only after AdSense approval)
-5. Deploy. `public/_redirects` (`/* /index.html 200`) makes client-side routes work on refresh and deep links.
+5. Deploy. Cloudflare creates the project as a Worker with static assets; `wrangler.jsonc` (committed) sets `not_found_handling: single-page-application`, which makes client-side routes work on refresh and deep links. `public/_headers` still applies.
 6. Add your custom domain under **Custom domains**.
 
 After deploying, replace `https://mindlands.example.com` in `public/robots.txt` and `public/sitemap.xml` with your real domain.
