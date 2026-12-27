@@ -76,7 +76,7 @@ export function WorldsOverviewPage() {
                 <p className="label">{w.def.subtitle}</p>
                 <h2 className="font-display font-extrabold text-2xl mt-1">{w.def.name}</h2>
                 <p className="text-sm text-ink-200 mt-1 max-w-[32ch]">{w.def.tagline}</p>
-                <div className="mt-4 flex items-center gap-1.5" aria-label={`${opened} of 4 locations open`}>
+                <div className="mt-4 flex items-center gap-1.5" role="img" aria-label={`${opened} of 4 locations open`}>
                   {w.locations.map((l) => (
                     <span
                       key={l.def.index}
@@ -236,7 +236,7 @@ export function WorldPage() {
           </Link>
         </div>
         <div className="relative mt-5">
-          <ProgressBar value={w.completed / LEVELS_PER_GAME} color={game.accent} />
+          <ProgressBar value={w.completed / LEVELS_PER_GAME} color={game.accent} label={`${w.def.name} progress`} />
         </div>
       </header>
 

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Crosshair } from 'lucide-react'
 import { GameHud } from '@/components/games/GameHud'
+import { GameLayout, boardWidth } from '@/components/games/GameLayout'
+import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
+import { createInputGuard, gridMove } from '@/lib/stage'
 import { median } from '@/lib/difficulty'
 import type { GameComponentProps } from '../../types'
 import type { FocusFinderConfig } from '../config'
@@ -49,6 +52,8 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
   const tapTimes = useRef<number[]>([])
   const lastTapAt = useRef<number | null>(null)
   const missedCount = useRef(0)
+  const [guard] = useState(createInputGuard)
+  const announce = useAnnounce()
 
   const { elapsed, now } = useGameClock(!paused && phase !== 'done')
   const round = rounds[roundIndex]
@@ -59,6 +64,25 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
   const bump = useCallback((value: number) => {
     setDelta({ value, key: Date.now() + Math.random() })
   }, [])
+
+  const activeTargets =
+    round.mode !== 'shift'
+      ? round.displayTargets
+      : shifted
+        ? round.displayTargets.slice(round.targets.length / 2)
+        : round.displayTargets.slice(0, round.targets.length / 2)
+  const instruction =
+    round.mode === 'odd-one-out' ? 'Find the odd ones out' : round.mirrored ? 'Find the mirror image of' : shifted ? 'New target!' : 'Find all'
+  const targetNames = activeTargets.map(describeSym).join(' and ')
+  const spoken = round.mode === 'odd-one-out' ? `Find everything except ${targetNames}` : `${instruction} ${targetNames}`
+  useEffect(() => {
+    if (phase === 'intro' && !paused) announce(`Round ${roundIndex + 1} of ${rounds.length}. ${spoken}. ${round.targetCount} to find.`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, paused, roundIndex])
+  useEffect(() => {
+    if (shifted) announce(spoken, 'assertive')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shifted])
 
   // Phase transitions driven by the pausable clock.
   useEffect(() => {
@@ -76,7 +100,6 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
         setWrong(new Set())
         setMissed(new Set())
         setRoundResult(null)
-        setFocusIdx(0)
         setShifted(false)
         setPhase('intro')
         setPhaseStart(now())
@@ -93,10 +116,12 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       }
       if (!complete) {
         missedCount.current += round.targetCount - found.size
+        announce(`Time's up. ${round.targetCount - found.size} missed.`)
         setMissed(new Set(round.cells.filter((c) => c.isTarget && !found.has(c.id)).map((c) => c.id)))
         setCombo(0)
         playSound('wrong')
       } else {
+        announce(`Round clear. Plus ${bonus} time bonus.`)
         playSound('correct')
       }
       setRoundResult({ bonus, complete })
@@ -104,7 +129,7 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       setPhaseStart(now())
       void foundCount
     },
-    [timeLeft, roundMs, round, found, now, bump],
+    [timeLeft, roundMs, round, found, now, bump, announce],
   )
 
   // Time out.
@@ -129,12 +154,14 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
     })
   }, [phase, correct, incorrect, score, maxCombo, onFinish, now])
 
-  const select = (id: number) => {
+  /** `at` is the event's own timestamp, so a slow device can't stretch a double tap past the window. */
+  const select = (id: number, at: number) => {
     if (phase !== 'play' || paused) return
     if (found.has(id) || wrong.has(id)) return
     const cell = round.cells[id]
     const active = cell.isTarget && (round.mode !== 'shift' || (cell.phase ?? 0) === (shifted ? 1 : 0))
     if (active) {
+      if (!guard.once(`${roundIndex}:${id}`)) return
       const t = now()
       if (lastTapAt.current !== null) tapTimes.current.push(t - lastTapAt.current)
       lastTapAt.current = t
@@ -156,7 +183,10 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
         playSound('switch')
       }
       if (nextFound.size >= round.targetCount) endRound(true, nextFound.size)
+      else if (round.mode !== 'shift' || nextFound.size !== round.shiftAfter) announce(`Found. ${nextFound.size} of ${round.targetCount}.`)
     } else {
+      if (guard.isDoubleTap(`${roundIndex}:${id}`, at)) return
+      announce('Not a match.')
       setWrong((w) => new Set(w).add(id))
       setScore((s) => Math.max(0, s + POINTS.wrong))
       setCombo(0)
@@ -175,21 +205,17 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
 
   // Keyboard: arrows move focus, Enter/Space select.
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const total = round.cells.length
-    let next = focusIdx
-    if (e.key === 'ArrowRight') next = (focusIdx + 1) % total
-    else if (e.key === 'ArrowLeft') next = (focusIdx - 1 + total) % total
-    else if (e.key === 'ArrowDown') next = (focusIdx + effective.cols) % total
-    else if (e.key === 'ArrowUp') next = (focusIdx - effective.cols + total) % total
-    else if (e.key === 'Enter' || e.key === ' ') {
+    if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      select(focusIdx)
+      // On the board itself (not a tile yet) these keys do nothing, so a stray press can't cost points.
+      if (!e.repeat && e.target !== gridRef.current) select(focusIdx, e.timeStamp)
       return
-    } else return
+    }
+    const next = e.target === gridRef.current && e.key.startsWith('Arrow') ? focusIdx : gridMove(e.key, focusIdx, effective.cols, round.cells.length)
+    if (next === null) return
     e.preventDefault()
     setFocusIdx(next)
-    const el = gridRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${next}"]`)
-    el?.focus()
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${next}"]`)?.focus({ preventScroll: true })
   }
 
   const tileSize = useMemo(() => {
@@ -200,106 +226,108 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
   }, [effective.cols])
 
   return (
-    <div className="flex flex-col gap-3 sm:gap-4">
-      <GameHud
-        score={score}
-        combo={combo}
-        progress={(roundIndex + (phase === 'roundEnd' || phase === 'done' ? 1 : 0)) / rounds.length}
-        progressLabel={`Round ${Math.min(roundIndex + 1, rounds.length)}/${rounds.length}`}
-        timer={{ fraction: timeFraction, seconds: Math.ceil(timeLeft / 1000) }}
-        onPause={onRequestPause}
-        scoreDelta={delta}
-      />
-
-      {/* Target banner */}
-      <div
-        key={`${roundIndex}-${shifted}`}
-        className={cn(
-          'glass rounded-2xl px-4 py-3 flex items-center justify-center gap-4 flex-wrap',
-          shifted && 'border-amber-400/50 animate-[flashGreen_.6s_ease-out]',
-        )}
-        aria-live="polite"
-      >
-        <span className="label flex items-center gap-1.5">
-          <Crosshair size={14} />{' '}
-          {round.mode === 'odd-one-out' ? 'Find the odd ones out' : round.mirrored ? 'Find the mirror image of' : shifted ? 'New target!' : 'Find all'}
-        </span>
-        <div className="flex items-center gap-3">
-          {(round.mode === 'shift'
-            ? shifted
-              ? round.displayTargets.slice(round.targets.length / 2)
-              : round.displayTargets.slice(0, round.targets.length / 2)
-            : round.displayTargets
-          ).map((t, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <div
-                className={cn(
-                  'size-12 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center animate-[ringPulse_1.6s_ease-out_infinite]',
-                  round.mirrored && 'ring-1 ring-violet-400/50',
-                )}
-              >
-                <Glyph variant={t.variant} color={COLOR_HEX[t.color as PaletteColor]} size={34} title={describeSym(t)} />
+    <GameLayout
+      hud={
+        <GameHud
+          score={score}
+          combo={combo}
+          progress={(roundIndex + (phase === 'roundEnd' || phase === 'done' ? 1 : 0)) / rounds.length}
+          progressLabel={`Round ${Math.min(roundIndex + 1, rounds.length)}/${rounds.length}`}
+          timer={{ fraction: timeFraction, seconds: Math.ceil(timeLeft / 1000) }}
+          onPause={onRequestPause}
+          scoreDelta={delta}
+        />
+      }
+      info={
+        <div
+          key={`${roundIndex}-${shifted}`}
+          className={cn(
+            'glass rounded-2xl px-4 py-3 flex items-center justify-center gap-4 flex-wrap',
+            shifted && 'border-amber-400/50 animate-[flashGreen_.6s_ease-out]',
+          )}
+          data-testid="target-banner"
+        >
+          <span className="label flex items-center gap-1.5">
+            <Crosshair size={14} /> {instruction}
+          </span>
+          <div className="flex items-center gap-3">
+            {activeTargets.map((t, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div
+                  className={cn(
+                    'size-12 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center animate-[ringPulse_1.6s_ease-out_infinite]',
+                    round.mirrored && 'ring-1 ring-violet-400/50',
+                  )}
+                >
+                  <Glyph variant={t.variant} color={COLOR_HEX[t.color as PaletteColor]} size={34} title={describeSym(t)} />
+                </div>
+                <span className="text-sm text-ink-200 capitalize hidden sm:inline">{round.mode === 'odd-one-out' ? 'everything else' : describeSym(t)}</span>
               </div>
-              <span className="text-sm text-ink-200 capitalize hidden sm:inline">{round.mode === 'odd-one-out' ? 'everything else' : describeSym(t)}</span>
-            </div>
-          ))}
+            ))}
+          </div>
+          <span className="text-sm font-semibold text-cyan-300 tabular-nums">
+            {found.size}/{round.targetCount}
+          </span>
         </div>
-        <span className="text-sm font-semibold text-cyan-300 tabular-nums">
-          {found.size}/{round.targetCount}
-        </span>
-      </div>
-
-      {/* Grid */}
+      }
+    >
       <div className="relative">
         <div
           ref={gridRef}
           role="grid"
-          aria-label="Symbol grid"
+          data-board
+          tabIndex={-1}
+          aria-label="Symbol grid. Arrow keys move, Enter selects."
           onKeyDown={onKeyDown}
           className={cn(
-            'grid gap-1.5 sm:gap-2 mx-auto w-full max-w-[560px] transition-all duration-300',
+            'grid gap-1.5 sm:gap-2 mx-auto w-full transition-[filter,opacity] duration-300',
             phase === 'intro' && 'blur-md opacity-20 pointer-events-none',
           )}
-          style={{ gridTemplateColumns: `repeat(${effective.cols}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${effective.cols}, minmax(0, 1fr))`, maxWidth: boardWidth(effective.cols, effective.rows, 560) }}
         >
-          {round.cells.map((cell, idx) => {
-            const isFound = found.has(cell.id)
-            const isWrong = wrong.has(cell.id)
-            const isMissed = missed.has(cell.id)
-            return (
-              <button
-                key={`${roundIndex}-${cell.id}`}
-                type="button"
-                data-idx={idx}
-                role="gridcell"
-                tabIndex={idx === focusIdx ? 0 : -1}
-                aria-label={isFound ? `${describeSym(cell.sym)}, found` : describeSym(cell.sym)}
-                aria-pressed={isFound}
-                disabled={phase !== 'play'}
-                onClick={() => select(cell.id)}
-                onFocus={() => setFocusIdx(idx)}
-                className={cn(
-                  'tile aspect-square',
-                  tileSize,
-                  isFound && 'tile-correct scale-[0.97]',
-                  isWrong && 'tile-wrong',
-                  isMissed && 'border-amber-400/70 bg-amber-400/10',
-                  phase !== 'play' && !isFound && !isMissed && 'cursor-default',
-                )}
-                style={{
-                  animation: phase === 'intro' ? undefined : `rise .4s var(--ease-out-expo) both`,
-                  animationDelay: `${(idx % effective.cols) * 20 + Math.floor(idx / effective.cols) * 25}ms`,
-                }}
-              >
-                <Glyph variant={cell.sym.variant} color={COLOR_HEX[cell.sym.color as PaletteColor]} size="68%" />
-                {isFound && (
-                  <span className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-emerald-400 text-ink-900 flex items-center justify-center animate-pop">
-                    <Check size={12} strokeWidth={3} />
-                  </span>
-                )}
-              </button>
-            )
-          })}
+          {Array.from({ length: Math.ceil(round.cells.length / effective.cols) }, (_, row) => (
+            <div key={row} role="row" className="contents">
+              {round.cells.slice(row * effective.cols, (row + 1) * effective.cols).map((cell, col) => {
+                const idx = row * effective.cols + col
+                const isFound = found.has(cell.id)
+                const isWrong = wrong.has(cell.id)
+                const isMissed = missed.has(cell.id)
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    data-idx={idx}
+                    role="gridcell"
+                    tabIndex={idx === focusIdx ? 0 : -1}
+                    aria-label={isFound ? `${describeSym(cell.sym)}, found` : describeSym(cell.sym)}
+                    aria-selected={isFound}
+                    aria-disabled={phase !== 'play'}
+                    onClick={(e) => select(cell.id, e.timeStamp)}
+                    onFocus={() => setFocusIdx(idx)}
+                    className={cn(
+                      'tile aspect-square',
+                      tileSize,
+                      isFound && 'tile-correct scale-[0.97]',
+                      isWrong && 'tile-wrong',
+                      isMissed && 'border-amber-400/70 bg-amber-400/10',
+                      phase !== 'play' && !isFound && !isMissed && 'cursor-default',
+                    )}
+                    style={{
+                      animation: phase === 'intro' ? undefined : `rise .4s var(--ease-out-expo) both`,
+                      animationDelay: `${(idx % effective.cols) * 20 + Math.floor(idx / effective.cols) * 25}ms`,
+                    }}
+                  >
+                    <Glyph variant={cell.sym.variant} color={COLOR_HEX[cell.sym.color as PaletteColor]} size="68%" />
+                    {isFound && (
+                      <span className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-emerald-400 text-ink-900 flex items-center justify-center animate-pop">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
         </div>
 
         {fog && phase === 'play' && (
@@ -341,6 +369,6 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
           </div>
         )}
       </div>
-    </div>
+    </GameLayout>
   )
 }

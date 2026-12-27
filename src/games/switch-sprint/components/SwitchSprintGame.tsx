@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftRight, Check, X } from 'lucide-react'
 import { GameHud } from '@/components/games/GameHud'
+import { GameLayout, onArrow } from '@/components/games/GameLayout'
+import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
+import { answerFromKey, createInputGuard, MIN_REACTION_MS } from '@/lib/stage'
 import { median } from '@/lib/difficulty'
 import type { GameComponentProps } from '../../types'
 import type { SwitchSprintConfig } from '../config'
@@ -53,6 +56,8 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
   const [delta, setDelta] = useState<{ value: number; key: number } | null>(null)
   const finished = useRef(false)
   const rts = useRef<number[]>([])
+  const [guard] = useState(createInputGuard)
+  const announce = useAnnounce()
   const split = useRef({ switchCorrect: 0, switchTotal: 0, repeatCorrect: 0, repeatTotal: 0 })
 
   const { elapsed, now } = useGameClock(!paused && phase !== 'done')
@@ -66,7 +71,9 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
 
   const resolve = useCallback(
     (idx: number | null) => {
-      if (phase !== 'trial') return
+      if (phase !== 'trial' || paused) return
+      if (idx !== null && now() - phaseStart < MIN_REACTION_MS) return // left over from the previous trial
+      if (!guard.once(String(ti))) return
       const ok = idx === trial.answer
       if (idx !== null) rts.current.push(elapsed - phaseStart)
       if (trial.switched) {
@@ -103,7 +110,7 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
       setPhase('feedback')
       setPhaseStart(now())
     },
-    [phase, trial.answer, trial.switched, elapsed, phaseStart, combo, allowance, now, bump],
+    [phase, paused, trial.answer, trial.switched, elapsed, phaseStart, combo, allowance, now, bump, guard, ti],
   )
 
   useEffect(() => {
@@ -155,11 +162,10 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (paused || phase !== 'trial') return
-      const n = Number(e.key)
-      if (n >= 1 && n <= 4) {
-        e.preventDefault()
-        resolve(n - 1)
-      }
+      const answer = answerFromKey(e, 4)
+      if (answer === null) return
+      e.preventDefault()
+      resolve(answer)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -172,136 +178,152 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
         ? 'from-cyan-500/30 to-blue-500/20 border-cyan-400/40'
         : 'from-coral-500/30 to-amber-500/20 border-coral-400/40'
 
+  useEffect(() => {
+    if (paused) return
+    if (phase === 'cue') announce(`${trial.switched ? 'New rule. ' : ''}${RULE_LABEL[trial.rule]}.`, 'assertive')
+    else if (phase === 'trial') announce(`${trial.stim.color} ${trial.stim.shape}`, 'assertive')
+    else if (phase === 'feedback' && !lastOk) announce(chosen === null ? 'Too slow.' : 'Wrong.', 'assertive')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, paused, ti])
+
   return (
-    <div className="flex flex-col gap-3 sm:gap-4">
-      <GameHud
-        score={score}
-        combo={combo}
-        progress={(ti + (phase === 'feedback' || phase === 'done' ? 1 : 0)) / trials.length}
-        progressLabel={`Trial ${Math.min(ti + 1, trials.length)}/${trials.length}`}
-        timer={{ fraction: timeLeft / allowance, seconds: Math.ceil(timeLeft / 1000) }}
-        onPause={onRequestPause}
-        scoreDelta={delta}
-      />
-
-      {/* Rule banner */}
-      <div
-        key={`${trial.rule}-${showRule}`}
-        className={cn(
-          'rounded-2xl border bg-gradient-to-r px-4 py-3 flex items-center justify-between gap-3 min-h-[64px] transition-all',
-          showRule ? `${ruleTone} animate-[slideDown_.35s_ease-out]` : 'from-white/[0.03] to-white/[0.03] border-white/10',
-        )}
-        aria-live="assertive"
-      >
-        <div className="flex items-center gap-3">
-          <span
-            className={cn(
-              'size-9 rounded-xl flex items-center justify-center',
-              trial.switched && phase === 'cue' ? 'bg-white/15 animate-[spin_.6s_ease-out]' : 'bg-white/[0.06]',
-            )}
-          >
-            <ArrowLeftRight size={18} />
-          </span>
-          <div>
-            <div className="font-display font-bold text-white text-lg leading-tight">{showRule ? RULE_LABEL[trial.rule] : 'Rule hidden — remember it'}</div>
-            <div className="text-xs text-ink-300">{showRule ? RULE_HINT[trial.rule] : 'The rule only shows when it changes.'}</div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {mirror && <span className="chip border-amber-400/40 bg-amber-400/10 text-amber-200">Mirror</span>}
-          {trial.switched && phase === 'cue' && <span className="chip border-white/20 bg-white/10 text-white">New rule</span>}
-        </div>
-      </div>
-
-      {/* Stimulus */}
-      <div className="glass rounded-3xl p-5 sm:p-7 flex items-center justify-center min-h-[150px] relative overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-30 pointer-events-none"
-          style={{ background: `radial-gradient(260px 120px at 50% 60%, ${COLOR_HEX[trial.stim.color]}33, transparent 70%)` }}
+    <GameLayout
+      hud={
+        <GameHud
+          score={score}
+          combo={combo}
+          progress={(ti + (phase === 'feedback' || phase === 'done' ? 1 : 0)) / trials.length}
+          progressLabel={`Trial ${Math.min(ti + 1, trials.length)}/${trials.length}`}
+          timer={{ fraction: timeLeft / allowance, seconds: Math.ceil(timeLeft / 1000) }}
+          onPause={onRequestPause}
+          scoreDelta={delta}
         />
-        {phase === 'cue' ? (
-          <div className="text-center animate-pop">
-            {roundBreak ? (
-              <>
-                <div className="label">Round {roundBreak.n} done</div>
-                <div className="font-display text-2xl font-bold text-white mt-1">
-                  {roundBreak.correct}/{MINI_ROUND} correct
-                </div>
-                <div className="text-xs text-ink-300 mt-1">{trial.switched ? `Next: ${RULE_LABEL[trial.rule]}` : 'Same rule — keep going'}</div>
-              </>
-            ) : (
-              <>
-                <div className="label">Get set</div>
-                <div className="font-display text-2xl font-bold text-white mt-1">{RULE_LABEL[trial.rule]}</div>
-              </>
-            )}
-            {mirror && <div className="text-amber-300 text-xs font-semibold mt-2">Mirror: tap the opposite position</div>}
-          </div>
-        ) : (
-          <div key={ti} className="relative animate-pop flex items-center justify-center gap-4 sm:gap-6">
-            {(trial.decoy ? (trial.activeSide === 'left' ? [trial.stim, trial.decoy] : [trial.decoy, trial.stim]) : [trial.stim]).map((st, k) => {
-              const isReal = st === trial.stim
-              return (
-                <div key={k} className="flex flex-col items-center gap-2">
-                  <div
-                    className={cn(
-                      'size-28 sm:size-32 rounded-3xl bg-white/[0.05] border flex items-center justify-center transition-all',
-                      isReal && trial.decoy ? 'border-cyan-400 ring-2 ring-cyan-400/60 shadow-[0_0_30px_-6px_#22d3ee]' : 'border-white/10',
-                      !isReal && 'opacity-80',
-                      phase === 'feedback' && isReal && (lastOk ? 'animate-[flashGreen_.4s_ease-out]' : 'animate-[flashRed_.4s_ease-out]'),
-                    )}
-                  >
-                    {stimHidden ? <span className="font-display text-4xl font-bold text-ink-300">?</span> : <StimView stim={st} size={84} />}
-                  </div>
-                  <span className={cn('text-xs capitalize', isReal ? 'text-ink-300' : 'text-ink-500')}>
-                    {stimHidden ? (isReal ? 'hidden' : '') : `${st.color} ${st.shape}`}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        )}
-        {phase === 'feedback' && (
-          <span
-            className={cn(
-              'absolute top-3 right-3 size-8 rounded-full flex items-center justify-center animate-pop',
-              lastOk ? 'bg-emerald-400 text-ink-900' : 'bg-coral-400 text-ink-900',
-            )}
-            aria-hidden="true"
-          >
-            {lastOk ? <Check size={18} strokeWidth={3} /> : <X size={18} strokeWidth={3} />}
-          </span>
-        )}
-      </div>
-
-      {/* Buttons */}
-      <div className="grid grid-cols-4 gap-2 sm:gap-3" role="group" aria-label="Response buttons">
-        {trial.buttons.map((b, i) => {
-          const isAnswer = i === trial.answer
-          const revealed = phase === 'feedback'
-          return (
-            <button
-              key={`${ti}-${i}-${b.color}-${b.shape}`}
-              type="button"
-              disabled={phase !== 'trial'}
-              onClick={() => resolve(i)}
-              aria-label={`Button ${i + 1}: ${b.color} ${b.shape}`}
+      }
+      info={
+        <div
+          key={`${trial.rule}-${showRule}`}
+          className={cn(
+            'rounded-2xl border bg-gradient-to-r px-4 py-3 flex items-center justify-between gap-3 min-h-[82px] max-[359px]:min-h-[104px] sm:min-h-[66px] transition-all',
+            showRule ? `${ruleTone} animate-[slideDown_.35s_ease-out]` : 'from-white/[0.03] to-white/[0.03] border-white/10',
+          )}
+          data-testid="rule-banner"
+        >
+          <div className="flex items-center gap-3">
+            <span
               className={cn(
-                'tile min-h-[84px] sm:min-h-[110px] flex-col gap-1',
-                revealed && isAnswer && 'tile-correct',
-                revealed && chosen === i && !isAnswer && 'tile-wrong',
-                phase === 'cue' && 'opacity-60',
+                'size-9 rounded-xl flex items-center justify-center',
+                trial.switched && phase === 'cue' ? 'bg-white/15 animate-[spin_.6s_ease-out]' : 'bg-white/[0.06]',
               )}
             >
-              <span className="absolute top-1.5 left-2 text-[11px] font-bold text-ink-400 tabular-nums">{i + 1}</span>
-              <StimView stim={b} size={44} />
-              <span className="text-[10px] sm:text-xs text-ink-300 capitalize leading-none">
-                {b.color} {b.shape}
-              </span>
-            </button>
-          )
-        })}
+              <ArrowLeftRight size={18} />
+            </span>
+            <div>
+              <div className="font-display font-bold text-white text-lg leading-tight">{showRule ? RULE_LABEL[trial.rule] : 'Rule hidden — remember it'}</div>
+              <div className="text-xs text-ink-300">{showRule ? RULE_HINT[trial.rule] : 'The rule only shows when it changes.'}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {mirror && <span className="chip border-amber-400/40 bg-amber-400/10 text-amber-200">Mirror</span>}
+            {trial.switched && phase === 'cue' && <span className="chip border-white/20 bg-white/10 text-white">New rule</span>}
+          </div>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-3 sm:gap-4">
+        <div className="glass rounded-3xl px-5 flex items-center justify-center h-[clamp(10rem,24svh,12.75rem)] relative overflow-hidden">
+          <div
+            className="absolute inset-0 opacity-30 pointer-events-none"
+            style={{ background: `radial-gradient(260px 120px at 50% 60%, ${COLOR_HEX[trial.stim.color]}33, transparent 70%)` }}
+          />
+          {phase === 'cue' ? (
+            <div className="text-center animate-pop">
+              {roundBreak ? (
+                <>
+                  <div className="label">Round {roundBreak.n} done</div>
+                  <div className="font-display text-2xl font-bold text-white mt-1">
+                    {roundBreak.correct}/{MINI_ROUND} correct
+                  </div>
+                  <div className="text-xs text-ink-300 mt-1">{trial.switched ? `Next: ${RULE_LABEL[trial.rule]}` : 'Same rule — keep going'}</div>
+                </>
+              ) : (
+                <>
+                  <div className="label">Get set</div>
+                  <div className="font-display text-2xl font-bold text-white mt-1">{RULE_LABEL[trial.rule]}</div>
+                </>
+              )}
+              {mirror && <div className="text-amber-300 text-xs font-semibold mt-2">Mirror: tap the opposite position</div>}
+            </div>
+          ) : (
+            <div key={ti} className="relative animate-pop flex items-center justify-center gap-4 sm:gap-6">
+              {(trial.decoy ? (trial.activeSide === 'left' ? [trial.stim, trial.decoy] : [trial.decoy, trial.stim]) : [trial.stim]).map((st, k) => {
+                const isReal = st === trial.stim
+                return (
+                  <div key={k} className="flex flex-col items-center gap-2">
+                    <div
+                      className={cn(
+                        'size-28 sm:size-32 rounded-3xl bg-white/[0.05] border flex items-center justify-center transition-all',
+                        isReal && trial.decoy ? 'border-cyan-400 ring-2 ring-cyan-400/60 shadow-[0_0_30px_-6px_#22d3ee]' : 'border-white/10',
+                        !isReal && 'opacity-80',
+                        phase === 'feedback' && isReal && (lastOk ? 'animate-[flashGreen_.4s_ease-out]' : 'animate-[flashRed_.4s_ease-out]'),
+                      )}
+                    >
+                      {stimHidden ? <span className="font-display text-4xl font-bold text-ink-300">?</span> : <StimView stim={st} size={84} />}
+                    </div>
+                    <span className={cn('text-xs capitalize', isReal ? 'text-ink-300' : 'text-ink-500')}>
+                      {stimHidden ? (isReal ? 'hidden' : '') : `${st.color} ${st.shape}`}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {phase === 'feedback' && (
+            <span
+              className={cn(
+                'absolute top-3 right-3 size-8 rounded-full flex items-center justify-center animate-pop',
+                lastOk ? 'bg-emerald-400 text-ink-900' : 'bg-coral-400 text-ink-900',
+              )}
+              aria-hidden="true"
+            >
+              {lastOk ? <Check size={18} strokeWidth={3} /> : <X size={18} strokeWidth={3} />}
+            </span>
+          )}
+        </div>
+
+        {/* Buttons */}
+        <div className="grid grid-cols-4 gap-2 sm:gap-3" role="group" aria-label="Response buttons" data-board tabIndex={-1} onKeyDown={onArrow}>
+          {trial.buttons.map((b, i) => {
+            const isAnswer = i === trial.answer
+            const revealed = phase === 'feedback'
+            return (
+              <button
+                key={i}
+                type="button"
+                data-idx={i}
+                aria-disabled={phase !== 'trial'}
+                onClick={() => resolve(i)}
+                aria-label={`Button ${i + 1}: ${b.color} ${b.shape}`}
+                className={cn(
+                  'tile min-h-[84px] sm:min-h-[110px] flex-col gap-1',
+                  revealed && isAnswer && 'tile-correct',
+                  revealed && chosen === i && !isAnswer && 'tile-wrong',
+                  phase === 'cue' && 'opacity-60',
+                )}
+              >
+                <span
+                  data-key={i + 1}
+                  className="absolute top-1.5 left-2 text-[11px] font-bold text-ink-400 tabular-nums before:content-[attr(data-key)]"
+                  aria-hidden="true"
+                />
+                <StimView stim={b} size={44} />
+                <span className="text-[10px] sm:text-xs text-ink-300 capitalize leading-none">
+                  {b.color} {b.shape}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
-    </div>
+    </GameLayout>
   )
 }

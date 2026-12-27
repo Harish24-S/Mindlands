@@ -134,6 +134,17 @@ public/            robots.txt, sitemap.xml, ads.txt, _redirects, favicon.svg, og
 
 Schema is now **v4** (`weekly` map + richer history); older saves migrate in `sanitizeSave`. History keeps 400 entries so a busy week is fully countable.
 
+## Game session: focus, viewport and input
+
+Every game runs inside `GameShell`, which owns all transitions; the four game components only play.
+
+- **Flow:** intro → countdown → play → level clear → results. The game is mounted (inert) under the countdown, so nothing shifts when play starts. The countdown clock waits for the screen to settle, and holds while the tab is hidden, help is open or the game is paused.
+- **Viewport** (`src/lib/stage.ts`, `src/hooks/useGameStage.ts`): the page is positioned in the same frame as the content swap. If the stage fits it stays at the top; if not, the HUD lines up under the header. Boards size themselves from the height left (`--board-h` in `index.css`). Under 560px tall the header scrolls away, and wide screens put the HUD beside the board.
+- **Focus:** Start → stage → board → stage → results heading. Never scroll by focusing: use `focusQuietly`. Tiles use `aria-disabled` rather than `disabled`, because disabling a focused button drops focus to `<body>`.
+- **Input** (`createInputGuard`): one decision per round/trial, quick second taps on the same tile ignored, and answers within 150 ms of a new prompt ignored.
+- **Screen readers:** one announcer per session. Games call `useAnnounce()`; don't add `aria-live` to HUD elements.
+- **A new game** should use `GameLayout`, put `data-board tabIndex={-1}` on its interaction area, and use the helpers above.
+
 ## How the systems work
 
 - **Determinism.** Every puzzle derives from a 32-bit seed. Level play stores the seed in the URL (`?seed=`) so refresh/share reproduces the board; "Replay same puzzle" reuses it; "Retry" rolls a new one. The Daily Challenge seed is `hash("braindash-daily-v1-" + YYYY-MM-DD)`, so every player gets the same puzzle; games rotate on a strict 4-day cycle.

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, HelpCircle, Keyboard, Play, RotateCcw, Square, X } from 'lucide-react'
 import { Modal } from '@/components/common/Modal'
 import { useGameClock } from '@/hooks/useGameClock'
+import { focusQuietly, useGameStage } from '@/hooks/useGameStage'
 import { usePageMeta } from '@/hooks/usePageMeta'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import { getDailyChallenge } from '@/lib/dailyChallenge'
@@ -19,6 +21,7 @@ import { ACCENT_CLASSES, GAMES } from '@/games/registry'
 import type { LevelConfigBase } from '@/games/types'
 import { toast } from '@/components/progression/Toasts'
 import { ResultsScreen } from './ResultsScreen'
+import { AnnounceContext, type Announce } from './session'
 
 type Phase = 'intro' | 'countdown' | 'play' | 'stageClear' | 'complete' | 'results'
 
@@ -30,6 +33,16 @@ interface Props {
 }
 
 const NO_MODS: ModifierId[] = []
+
+/** One countdown beat (3, 2, 1, GO!). */
+const BEAT_MS = 800
+/** The countdown waits for the screen change to finish: long enough for the entrance to play out. */
+const SETTLE_MS = 340
+const SETTLE_REDUCED_MS = 60
+/** Beat between closing the pause menu and the clock running again. */
+const RESUME_MS = 1000
+/** Taps this soon after a screen change were meant for the previous screen. */
+const STRAY_TAP_MS = 300
 
 interface StageAccum {
   score: number
@@ -59,12 +72,43 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   const bonus = modifierBonus(modifiers)
   const [phase, setPhase] = useState<Phase>('intro')
   const [paused, setPaused] = useState(false)
+  const [resuming, setResuming] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
+  /** False while the countdown screen is still arriving; the countdown clock only runs once it is true. */
+  const [ready, setReady] = useState(false)
+  const [countdown, setCountdown] = useState({ id: 0, beats: 3 })
   const [runKey, setRunKey] = useState(0)
   const [stage, setStage] = useState(1)
   const [accum, setAccum] = useState<StageAccum>(emptyAccum)
   const [outcome, setOutcome] = useState<{ result: GameResult; record: RecordOutcome } | null>(null)
   const [lastStage, setLastStage] = useState<{ score: number; ok: boolean } | null>(null)
   const baseSeedRef = useRef<number>(seedParam ?? randomSeed())
+  const reduce = useReducedMotion()
+
+  const sessionRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const { align, focusBoard, rememberFocus, forgetFocus } = useGameStage(stageRef)
+
+  // Screen-reader announcer. Written straight to the DOM so an announcement never re-renders the game.
+  const politeRef = useRef<HTMLDivElement>(null)
+  const assertiveRef = useRef<HTMLDivElement>(null)
+  const announceTimer = useRef(0)
+  const announce = useCallback<Announce>((message, urgency = 'polite') => {
+    const el = urgency === 'assertive' ? assertiveRef.current : politeRef.current
+    // A trailing no-break space makes a repeated message count as new.
+    const other = urgency === 'assertive' ? politeRef.current : assertiveRef.current
+    if (other) other.textContent = ''
+    if (el) el.textContent = el.textContent === message ? `${message}\u00a0` : message
+    // Then clear it, so nobody browsing the page later finds a stale "Go!".
+    clearTimeout(announceTimer.current)
+    announceTimer.current = window.setTimeout(() => {
+      for (const region of [politeRef.current, assertiveRef.current]) if (region) region.textContent = ''
+    }, 5000)
+  }, [])
+
+  // Swallows a double click or a last frantic tap that lands on the screen that just appeared.
+  const phaseAt = useRef(0)
+  const isStrayTap = () => performance.now() - phaseAt.current < STRAY_TAP_MS
 
   // Daily challenge: seed and level are fixed by the date. Quest steps: fixed by the stored quest record.
   const daily = mode.kind === 'daily' ? getDailyChallenge(mode.date) : null
@@ -74,7 +118,8 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   // Adaptive tuning applies to personal play (levels, quest steps). The shared Daily Challenge
   // stays identical for everyone; Endless has its own ramp; the warm-up is a fixed taster.
   const adapts = (mode.kind === 'level' && !mode.warmup) || mode.kind === 'quest'
-  const tune = adapts ? save.difficulty[gameId].tune : 0
+  // Fixed for the length of a run: recording a result moves the stored tune while the finished board is still on screen.
+  const [tune, setTune] = useState(() => (adapts ? save.difficulty[gameId].tune : 0))
   const { config, tuning } = useMemo(() => {
     const base = game.getLevel(level) as LevelConfigBase & { rounds?: number }
     if (mode.kind === 'level' && mode.warmup && typeof base.rounds === 'number') {
@@ -131,22 +176,93 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
     }
   }, [mode.kind, runKey])
 
-  // Countdown
-  const { elapsed: cdElapsed, reset: resetCd } = useGameClock(phase === 'countdown' && !paused)
-  const cdNumber = Math.max(0, 3 - Math.floor(cdElapsed / 800))
-  useEffect(() => {
-    if (phase === 'countdown' && cdElapsed >= 3200) {
-      setPhase('play')
-    }
-  }, [phase, cdElapsed])
+  // Countdown: runs only when the stage is in place, nothing is paused and the tab is visible.
+  const { elapsed: cdElapsed, reset: resetCd } = useGameClock(phase === 'countdown' && ready && !paused)
+  const cdTotal = (countdown.beats + 1) * BEAT_MS
+  const cdNumber = Math.max(0, countdown.beats - Math.floor(cdElapsed / BEAT_MS))
   const lastTick = useRef(-1)
+  const beginCountdown = useCallback(
+    (beats: number) => {
+      resetCd()
+      lastTick.current = -1
+      forgetFocus()
+      setReady(false)
+      setPaused(false)
+      setResuming(false)
+      setCountdown((c) => ({ id: c.id + 1, beats }))
+      setPhase('countdown')
+    },
+    [resetCd, forgetFocus],
+  )
   useEffect(() => {
-    if (phase !== 'countdown') return
-    if (cdNumber !== lastTick.current) {
-      lastTick.current = cdNumber
-      playSound(cdNumber === 0 ? 'start' : 'tick')
+    if (phase !== 'countdown' || ready || paused) return
+    let raf = 0
+    const t = window.setTimeout(
+      () => {
+        raf = requestAnimationFrame(() => setReady(true))
+      },
+      reduce ? SETTLE_REDUCED_MS : SETTLE_MS,
+    )
+    return () => {
+      clearTimeout(t)
+      cancelAnimationFrame(raf)
     }
-  }, [cdNumber, phase])
+  }, [phase, ready, paused, reduce, countdown.id])
+  useEffect(() => {
+    if (phase === 'countdown' && ready && cdElapsed >= cdTotal) setPhase('play')
+  }, [phase, ready, cdElapsed, cdTotal])
+  useEffect(() => {
+    if (phase !== 'countdown' || !ready || cdNumber === lastTick.current) return
+    lastTick.current = cdNumber
+    playSound(cdNumber === 0 ? 'start' : 'tick')
+    if (cdNumber === 0) {
+      announce('Go!', 'assertive')
+      // Someone who scrolled during the countdown is brought back before the clock starts.
+      align(reduce ? 'instant' : 'smooth')
+    }
+  }, [cdNumber, phase, ready, align, announce, reduce])
+
+  // Every screen change: put the page where the new screen belongs and give it keyboard focus.
+  // A layout effect, so both happen before the new screen is painted — nothing visibly jumps.
+  useLayoutEffect(() => {
+    phaseAt.current = performance.now()
+    const session = sessionRef.current
+    if (!session) return
+    if (phase === 'intro') {
+      align()
+      focusQuietly(session.querySelector<HTMLElement>('[data-start]'))
+    } else if (phase === 'countdown') {
+      align()
+      focusQuietly(stageRef.current)
+    } else if (phase === 'complete') {
+      focusQuietly(stageRef.current)
+    } else if (phase === 'results') {
+      align()
+      focusQuietly(session.querySelector<HTMLElement>('[data-results-heading]'))
+    }
+  }, [phase, countdown.id, align])
+
+  // Play starts or resumes: focus goes to the board, unless the player has moved to something else on the page.
+  useLayoutEffect(() => {
+    if (phase !== 'play') return
+    if (paused) {
+      if (resuming) focusQuietly(stageRef.current)
+      return
+    }
+    const at = document.activeElement
+    if (at && at !== document.body && !stageRef.current?.contains(at)) return
+    focusBoard()
+  }, [phase, paused, resuming, runKey, focusBoard])
+
+  // Turning the phone swaps the layout, so line the stage up again. (Not on every resize: mobile
+  // browsers fire that whenever the address bar moves.)
+  useEffect(() => {
+    if (phase !== 'countdown' && phase !== 'play') return
+    const mq = window.matchMedia('(orientation: portrait)')
+    const onTurn = () => requestAnimationFrame(() => align())
+    mq.addEventListener('change', onTurn)
+    return () => mq.removeEventListener('change', onTurn)
+  }, [phase, align])
 
   // Short "level clear" beat before the results screen.
   useEffect(() => {
@@ -158,10 +274,8 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   const start = useCallback(() => {
     store.markIntroSeen(gameId)
     if (modifiers.length) store.markModifiersSeen(modifiers, gameId)
-    resetCd()
-    lastTick.current = -1
-    setPhase('countdown')
-  }, [gameId, resetCd, modifiers])
+    beginCountdown(3)
+  }, [gameId, beginCountdown, modifiers])
 
   // Returning players go straight to the countdown; a "How to play" button stays in the top bar.
   const autoStarted = useRef(false)
@@ -171,8 +285,6 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
       start()
     }
   }, [phase, skipIntro, locked, questMissing, start])
-  const [showHelp, setShowHelp] = useState(false)
-
   const restart = useCallback(
     (newSeed: boolean) => {
       if (newSeed && mode.kind !== 'daily') baseSeedRef.current = randomSeed()
@@ -180,13 +292,11 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
       setAccum(emptyAccum())
       setOutcome(null)
       setLastStage(null)
-      setPaused(false)
+      setTune(adapts ? save.difficulty[gameId].tune : 0)
       setRunKey((k) => k + 1)
-      resetCd()
-      lastTick.current = -1
-      setPhase('countdown')
+      beginCountdown(3)
     },
-    [mode.kind, resetCd],
+    [mode.kind, beginCountdown, adapts, save.difficulty, gameId],
   )
 
   const finalizeEndless = useCallback(
@@ -208,7 +318,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
       }
       const record = store.record(result)
       setOutcome({ result, record })
-      announce(record)
+      celebrate(record)
       setPhase('complete')
     },
     [gameId, mode],
@@ -250,35 +360,88 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
       }
       const record = store.record(result)
       setOutcome({ result, record })
-      announce(record)
+      celebrate(record)
       setPhase('complete')
     },
     [mode, accum, gameId, seed, config.targetScore, finalizeEndless, bonus, modifiers.length],
   )
 
+  // Later endless stages get a short count-in, so the first tap is never a surprise.
   const nextStage = () => {
     setStage((s) => s + 1)
     setRunKey((k) => k + 1)
-    setPhase('play')
+    beginCountdown(1)
   }
 
-  // Auto-pause when the tab is hidden mid-game.
+  const pause = useCallback(() => {
+    setResuming(false)
+    setPaused(true)
+  }, [])
+  const resume = useCallback(() => {
+    if (phase === 'countdown') beginCountdown(countdown.beats)
+    else if (phase === 'play') setResuming(true)
+    else setPaused(false)
+  }, [phase, beginCountdown, countdown.beats])
+  useEffect(() => {
+    if (!resuming) return
+    const t = window.setTimeout(() => {
+      setResuming(false)
+      setPaused(false)
+    }, RESUME_MS)
+    return () => clearTimeout(t)
+  }, [resuming])
+
+  // Auto-pause when the tab is hidden, during the countdown as well.
   useEffect(() => {
     const onVis = () => {
-      if (document.visibilityState === 'hidden' && phase === 'play') setPaused(true)
+      if (document.visibilityState === 'hidden' && (phase === 'play' || phase === 'countdown')) pause()
     }
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
-  }, [phase])
+  }, [phase, pause])
 
-  // Escape toggles pause during play.
+  // Escape pauses and resumes. (Dialogs that close on Escape stop the event before it gets here.)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && phase === 'play') setPaused((p) => !p)
+      if (e.key !== 'Escape' || e.repeat || (phase !== 'play' && phase !== 'countdown')) return
+      if (paused && !resuming) resume()
+      else pause()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phase])
+  }, [phase, paused, resuming, pause, resume])
+
+  // Holding Enter or Space must not press a button again and again (or press the next screen's button),
+  // and Space or an arrow key on the game itself must not scroll the page.
+  const onKeyDownCapture = (e: ReactKeyboardEvent) => {
+    sessionRef.current?.setAttribute('data-keys', '')
+    const press = e.key === 'Enter' || e.key === ' '
+    if (press && e.repeat) e.preventDefault()
+    const target = e.target as HTMLElement
+    if ((e.key === ' ' || e.key.startsWith('Arrow')) && (target === stageRef.current || target.hasAttribute('data-board'))) e.preventDefault()
+  }
+
+  const outcomeLabel = !outcome
+    ? ''
+    : mode.kind === 'endless'
+      ? 'Run over'
+      : mode.kind === 'quest'
+        ? outcome.record.quest?.completedQuest
+          ? 'Quest clear'
+          : 'Step clear'
+        : outcome.result.completed
+          ? 'Level clear'
+          : 'Not this time'
+  useEffect(() => {
+    if (phase === 'complete' && outcome) {
+      announce(`${outcomeLabel}. Final score ${formatScore(outcome.result.score)}, ${Math.round(outcome.result.accuracy * 100)}% accuracy.`)
+    }
+  }, [phase, outcome, outcomeLabel, announce])
+
+  const closeHelp = () => {
+    setShowHelp(false)
+    resume()
+  }
 
   const backHref = mode.kind === 'daily' ? '/daily' : mode.kind === 'quest' ? '/quest' : `/play/${gameId}`
 
@@ -311,283 +474,347 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   }
 
   const Component = game.Component
+  const inStage = phase === 'countdown' || phase === 'play' || phase === 'stageClear' || phase === 'complete'
+  const levelLabel =
+    mode.kind === 'daily'
+      ? 'Daily challenge'
+      : mode.kind === 'quest'
+        ? `Daily Quest step ${mode.step}`
+        : mode.kind === 'endless'
+          ? `Endless stage ${stage}`
+          : mode.warmup
+            ? 'Warm-up'
+            : `Level ${level}`
+  // The intro and results screens bring their own h1; in between, the game name is the page heading.
+  const NameTag = inStage ? 'h1' : 'span'
 
   return (
-    <div className="max-w-2xl mx-auto">
-      {/* Top bar */}
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <Link to={backHref} className="btn-ghost -ml-3 px-3" aria-label="Exit to level select">
-          <ArrowLeft size={18} /> <span className="hidden sm:inline">Exit</span>
-        </Link>
-        <div className="flex items-center gap-2 min-w-0">
-          <game.icon size={18} className={accent.text} />
-          <span className="font-display font-bold text-white truncate">{game.name}</span>
-          <span className={cn('chip', TIER_COLORS[config.tier])}>
-            {mode.kind === 'daily'
-              ? 'Daily'
-              : mode.kind === 'quest'
-                ? `Quest ${mode.step}/3 · Lv ${level}`
-                : mode.kind === 'endless'
-                  ? `Stage ${stage}`
-                  : mode.warmup
-                    ? 'Warm-up'
-                    : `Lv ${level}`}
-          </span>
-          {modifiers.map((m) => (
-            <span key={m} className="chip hidden md:inline-flex border-violet-400/40 bg-violet-500/10 text-violet-200" title={MODIFIERS[m].rules[gameId]}>
-              {MODIFIERS[m].name}
+    <AnnounceContext.Provider value={announce}>
+      <div
+        ref={sessionRef}
+        className="game-session max-w-2xl mx-auto"
+        onKeyDownCapture={onKeyDownCapture}
+        onPointerDownCapture={() => sessionRef.current?.removeAttribute('data-keys')}
+      >
+        <div ref={politeRef} className="sr-only" role="status" aria-live="polite" />
+        <div ref={assertiveRef} className="sr-only" role="alert" aria-live="assertive" />
+        {/* Top bar */}
+        <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
+          <Link to={backHref} className="btn-ghost -ml-3 px-3" aria-label="Exit to level select">
+            <ArrowLeft size={18} /> <span className="hidden sm:inline">Exit</span>
+          </Link>
+          <div className="flex items-center gap-2 min-w-0">
+            <game.icon size={18} className={accent.text} />
+            <NameTag className="font-display font-bold text-white truncate text-base tracking-normal">{game.name}</NameTag>
+            <span className={cn('chip', TIER_COLORS[config.tier])}>
+              {mode.kind === 'daily'
+                ? 'Daily'
+                : mode.kind === 'quest'
+                  ? `Quest ${mode.step}/3 · Lv ${level}`
+                  : mode.kind === 'endless'
+                    ? `Stage ${stage}`
+                    : mode.warmup
+                      ? 'Warm-up'
+                      : `Lv ${level}`}
             </span>
-          ))}
-          {tune !== 0 && (
-            <span
-              className={cn(
-                'chip hidden sm:inline-flex',
-                tune > 0 ? 'border-coral-400/40 bg-coral-400/10 text-coral-200' : 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200',
-              )}
-              title={tuning.join(' · ')}
-            >
-              {tune > 0 ? `+${tune}` : tune}
-            </span>
-          )}
+            {modifiers.map((m) => (
+              <span key={m} className="chip hidden md:inline-flex border-violet-400/40 bg-violet-500/10 text-violet-200" title={MODIFIERS[m].rules[gameId]}>
+                {MODIFIERS[m].name}
+              </span>
+            ))}
+            {tune !== 0 && (
+              <span
+                className={cn(
+                  'chip hidden sm:inline-flex',
+                  tune > 0 ? 'border-coral-400/40 bg-coral-400/10 text-coral-200' : 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200',
+                )}
+                title={tuning.join(' · ')}
+              >
+                {tune > 0 ? `+${tune}` : tune}
+              </span>
+            )}
+          </div>
+          <div className="w-[72px] sm:w-[88px] flex justify-end">
+            {(phase === 'countdown' || phase === 'play') && (
+              <button
+                type="button"
+                className="btn-icon"
+                onClick={() => {
+                  setShowHelp(true)
+                  pause()
+                }}
+                aria-label="How to play"
+              >
+                <HelpCircle size={20} />
+              </button>
+            )}
+          </div>
         </div>
-        <div className="w-[72px] sm:w-[88px] flex justify-end">
-          {phase !== 'intro' && phase !== 'results' && (
+
+        {phase === 'intro' && (
+          <IntroScreen
+            gameId={gameId}
+            config={config}
+            mode={mode}
+            stage={stage}
+            onStart={() => {
+              if (!isStrayTap()) start()
+            }}
+            showKeyboard={save.preferences.showKeyboardHints}
+            skipNext={save.preferences.skipSeenIntros}
+            tune={tune}
+            tuning={tuning}
+            modifiers={modifiers}
+            newModifiers={newModifiers}
+            bonus={bonus}
+          />
+        )}
+
+        {inStage && (
+          <div ref={stageRef} className="game-stage" role="region" aria-label={`${game.name}, ${levelLabel}`} aria-describedby="game-objective" tabIndex={-1}>
+            <p id="game-objective" className="sr-only">
+              {game.objective} {config.summary}
+            </p>
+            {/* Mounted from the countdown on, so nothing shifts when play starts. Inert whenever input doesn't count. */}
+            <div inert={phase !== 'play' || paused} aria-hidden={phase !== 'play' || undefined} onFocusCapture={(e) => rememberFocus(e.target)}>
+              <Component
+                key={runKey}
+                config={config}
+                seed={seed}
+                mode={mode}
+                paused={paused || phase !== 'play'}
+                stage={mode.kind === 'endless' ? stage : undefined}
+                modifiers={modifiers}
+                onFinish={onFinish}
+                onRequestPause={pause}
+              />
+            </div>
+
+            {phase === 'countdown' && (
+              <StageCover gradient={accent.gradient}>
+                <div className="label">{mode.kind === 'endless' && stage > 1 ? `Stage ${stage} · ${config.name}` : config.name}</div>
+                <CountdownRing number={ready ? cdNumber : null} progress={cdElapsed / cdTotal} />
+                <div className="max-w-md">
+                  <p className="font-display font-bold text-white text-lg sm:text-xl leading-snug">{game.objective}</p>
+                  <p className="text-ink-200 text-sm mt-1.5">{config.summary}</p>
+                  {modifiers.map((m) => (
+                    <p key={m} className="text-violet-200 text-sm mt-1.5">
+                      <span className="font-semibold">{MODIFIERS[m].name}.</span> {MODIFIERS[m].rules[gameId]}
+                    </p>
+                  ))}
+                  {save.preferences.showKeyboardHints && game.keyboard && hasFinePointer() && (
+                    <p className="text-ink-300 text-xs mt-2.5 flex items-center justify-center gap-1.5">
+                      <Keyboard size={14} aria-hidden="true" /> {game.keyboard.join(' · ')} · Esc pauses
+                    </p>
+                  )}
+                </div>
+              </StageCover>
+            )}
+
+            {resuming && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+                <div className="glass-strong rounded-3xl px-8 py-5 text-center animate-pop">
+                  <div className="label">Resuming</div>
+                  <div className="font-display text-3xl font-bold text-white mt-1">Get ready</div>
+                </div>
+              </div>
+            )}
+
+            {phase === 'complete' && outcome && (
+              <StageCover gradient={outcome.result.completed ? accent.gradient : 'from-ink-600 to-ink-700'}>
+                <div
+                  className={cn('stamp text-2xl sm:text-4xl', !outcome.result.completed && 'border-coral-300/80')}
+                  style={{ textShadow: outcome.result.completed ? undefined : '0 0 24px rgb(251 113 133 / 0.8)' }}
+                >
+                  {outcomeLabel}
+                </div>
+                <div className="font-display font-extrabold text-5xl sm:text-6xl text-white tabular-nums animate-[rise_.5s_var(--ease-out-expo)_.35s_both]">
+                  {formatScore(outcome.result.score)}
+                </div>
+                <div className="text-ink-200 text-sm animate-[rise_.5s_var(--ease-out-expo)_.5s_both]">
+                  {outcome.record.isNewRecord ? 'New personal best' : `${Math.round(outcome.result.accuracy * 100)}% accuracy`}
+                </div>
+              </StageCover>
+            )}
+          </div>
+        )}
+
+        <Modal
+          open={phase === 'stageClear' && lastStage !== null}
+          title={`Stage ${stage} cleared`}
+          hideClose
+          manualReturnFocus
+          className="max-w-sm text-center"
+        >
+          <div className="font-display text-4xl font-extrabold text-white">+{formatScore(lastStage?.score ?? 0)}</div>
+          <div className="text-ink-300 text-sm mt-1">
+            Run total {formatScore(accum.score)} · {accum.stagesCleared} {accum.stagesCleared === 1 ? 'stage' : 'stages'}
+          </div>
+          <div className="grid grid-cols-2 gap-3 mt-6">
             <button
               type="button"
-              className="btn-icon"
+              className="btn-secondary"
               onClick={() => {
-                setShowHelp(true)
-                if (phase === 'play') setPaused(true)
+                if (!isStrayTap()) finalizeEndless(accum)
               }}
-              aria-label="How to play"
             >
-              <HelpCircle size={20} />
+              <Square size={16} /> Stop & save
             </button>
-          )}
-        </div>
-      </div>
-
-      {phase === 'intro' && (
-        <IntroScreen
-          gameId={gameId}
-          config={config}
-          mode={mode}
-          stage={stage}
-          onStart={start}
-          showKeyboard={save.preferences.showKeyboardHints}
-          skipNext={save.preferences.skipSeenIntros}
-          tune={tune}
-          tuning={tuning}
-          modifiers={modifiers}
-          newModifiers={newModifiers}
-          bonus={bonus}
-        />
-      )}
-
-      {phase === 'countdown' && (
-        <div className="card p-10 min-h-[380px] flex flex-col items-center justify-center text-center relative overflow-hidden">
-          <div className={cn('absolute -inset-20 opacity-40 blur-3xl bg-gradient-to-br', accent.gradient)} aria-hidden="true" />
-          <div
-            className="absolute inset-0 opacity-[0.08]"
-            style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '22px 22px' }}
-            aria-hidden="true"
-          />
-          <div className="relative flex flex-col items-center">
-            <div className="label mb-4">{config.name}</div>
-            <div className="relative size-44 sm:size-52 flex items-center justify-center">
-              <span
-                key={`b-${cdNumber}`}
-                className="absolute inset-0 rounded-full border-2 border-cyan-400/70 animate-[burst_.8s_ease-out_both]"
-                aria-hidden="true"
-              />
-              <svg className="absolute inset-0 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-                <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3" />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="46"
-                  fill="none"
-                  stroke="url(#cd-grad)"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeDasharray={2 * Math.PI * 46}
-                  strokeDashoffset={2 * Math.PI * 46 * (1 - Math.min(1, cdElapsed / 3200))}
-                  style={{ transition: 'stroke-dashoffset 120ms linear' }}
-                />
-                <defs>
-                  <linearGradient id="cd-grad" x1="0" x2="1">
-                    <stop offset="0%" stopColor="#a78bfa" />
-                    <stop offset="100%" stopColor="#22d3ee" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <div
-                key={cdNumber}
-                className={cn(
-                  'font-display font-extrabold text-white animate-[countdownPop_.8s_ease-out_both] tabular-nums neon',
-                  cdNumber === 0 ? 'text-6xl sm:text-7xl text-gradient' : 'text-8xl sm:text-9xl',
-                )}
-                aria-live="assertive"
-              >
-                {cdNumber === 0 ? 'GO!' : cdNumber}
-              </div>
-            </div>
-            <div className="text-ink-200 mt-5 max-w-sm">{config.summary}</div>
-          </div>
-        </div>
-      )}
-
-      {(phase === 'play' || phase === 'stageClear') && (
-        <div className={cn(phase === 'stageClear' && 'pointer-events-none select-none blur-sm opacity-40')}>
-          <Component
-            key={runKey}
-            config={config}
-            seed={seed}
-            mode={mode}
-            paused={paused || phase !== 'play'}
-            stage={mode.kind === 'endless' ? stage : undefined}
-            modifiers={modifiers}
-            onFinish={onFinish}
-            onRequestPause={() => setPaused(true)}
-          />
-        </div>
-      )}
-
-      {phase === 'stageClear' && lastStage && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
-          <div className="glass-strong rounded-3xl p-8 max-w-sm w-full text-center animate-pop">
-            <div className="label">Stage {stage} cleared</div>
-            <div className="font-display text-4xl font-extrabold text-white mt-2">+{formatScore(lastStage.score)}</div>
-            <div className="text-ink-300 text-sm mt-1">
-              Run total {formatScore(accum.score)} · {accum.stagesCleared} stages
-            </div>
-            <div className="grid grid-cols-2 gap-3 mt-6">
-              <button type="button" className="btn-secondary" onClick={() => finalizeEndless(accum)}>
-                <Square size={16} /> Stop & save
-              </button>
-              <button type="button" className="btn-primary" onClick={nextStage} autoFocus>
-                <Play size={16} /> Next stage
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {phase === 'complete' && outcome && (
-        <div className="card min-h-[380px] flex flex-col items-center justify-center text-center relative overflow-hidden">
-          <div
-            className={cn('absolute inset-0 bg-gradient-to-br opacity-[0.16]', outcome.result.completed ? accent.gradient : 'from-ink-600 to-ink-700')}
-            aria-hidden="true"
-          />
-          <div
-            className="absolute inset-0 opacity-[0.08]"
-            style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '22px 22px' }}
-            aria-hidden="true"
-          />
-          <div className="relative flex flex-col items-center gap-4">
-            <div
-              className={cn('stamp text-2xl sm:text-4xl', !outcome.result.completed && 'border-coral-300/80')}
-              style={{ textShadow: outcome.result.completed ? undefined : '0 0 24px rgb(251 113 133 / 0.8)' }}
+            <button
+              type="button"
+              className="btn-primary"
+              data-autofocus
+              onClick={() => {
+                if (!isStrayTap()) nextStage()
+              }}
             >
-              {mode.kind === 'endless'
-                ? 'Run over'
-                : mode.kind === 'quest'
-                  ? outcome.record.quest?.completedQuest
-                    ? 'Quest clear'
-                    : 'Step clear'
-                  : outcome.result.completed
-                    ? 'Level clear'
-                    : 'Not this time'}
-            </div>
-            <div className="font-display font-extrabold text-5xl sm:text-6xl text-white tabular-nums animate-[rise_.5s_var(--ease-out-expo)_.35s_both]">
-              {formatScore(outcome.result.score)}
-            </div>
-            <div className="text-ink-200 text-sm animate-[rise_.5s_var(--ease-out-expo)_.5s_both]">
-              {outcome.record.isNewRecord ? 'New personal best' : `${Math.round(outcome.result.accuracy * 100)}% accuracy`}
-            </div>
+              <Play size={16} /> Next stage
+            </button>
           </div>
-        </div>
-      )}
+        </Modal>
 
-      {phase === 'results' && outcome && (
-        <ResultsScreen
-          game={game}
-          config={config}
-          result={outcome.result}
-          record={outcome.record}
-          onRetry={() => restart(true)}
-          onReplaySame={mode.kind === 'level' ? () => restart(false) : undefined}
-          onNext={
-            mode.kind === 'level' && level < LEVELS_PER_GAME
-              ? () => {
-                  baseSeedRef.current = randomSeed()
-                  navigate(`/play/${gameId}/${level + 1}?seed=${seedToCode(baseSeedRef.current)}${modifiers.length ? `&mods=${modifiers.join(',')}` : ''}`)
-                  setStage(1)
-                  setAccum(emptyAccum())
-                  setOutcome(null)
-                  setRunKey((k) => k + 1)
-                  setPhase('intro')
-                }
-              : undefined
-          }
-          onEndless={
-            mode.kind === 'level' && level === LEVELS_PER_GAME && isEndlessUnlocked(outcome.record.save, gameId)
-              ? () => navigate(`/play/${gameId}/endless`)
-              : undefined
-          }
-          onNextQuestStep={
-            mode.kind === 'quest' && outcome.record.quest?.nextStep
-              ? () => {
-                  const q = outcome.record.save.quests[(mode as { date: string }).date]
-                  const n = outcome.record.quest!.nextStep!
-                  navigate(`/play/${q.steps[n - 1].gameId}/quest?date=${(mode as { date: string }).date}&step=${n}`)
-                }
-              : undefined
-          }
-        />
-      )}
+        {phase === 'results' && outcome && (
+          <ResultsScreen
+            game={game}
+            config={config}
+            result={outcome.result}
+            record={outcome.record}
+            onRetry={() => {
+              if (!isStrayTap()) restart(true)
+            }}
+            onReplaySame={mode.kind === 'level' ? () => restart(false) : undefined}
+            onNext={
+              mode.kind === 'level' && level < LEVELS_PER_GAME
+                ? () => {
+                    baseSeedRef.current = randomSeed()
+                    navigate(`/play/${gameId}/${level + 1}?seed=${seedToCode(baseSeedRef.current)}${modifiers.length ? `&mods=${modifiers.join(',')}` : ''}`)
+                    setStage(1)
+                    setAccum(emptyAccum())
+                    setOutcome(null)
+                    setRunKey((k) => k + 1)
+                    setPhase('intro')
+                  }
+                : undefined
+            }
+            onEndless={
+              mode.kind === 'level' && level === LEVELS_PER_GAME && isEndlessUnlocked(outcome.record.save, gameId)
+                ? () => navigate(`/play/${gameId}/endless`)
+                : undefined
+            }
+            onNextQuestStep={
+              mode.kind === 'quest' && outcome.record.quest?.nextStep
+                ? () => {
+                    const q = outcome.record.save.quests[(mode as { date: string }).date]
+                    const n = outcome.record.quest!.nextStep!
+                    navigate(`/play/${q.steps[n - 1].gameId}/quest?date=${(mode as { date: string }).date}&step=${n}`)
+                  }
+                : undefined
+            }
+          />
+        )}
 
-      <Modal open={showHelp} onClose={() => setShowHelp(false)} title={`How to play ${game.name}`} className="max-w-lg">
-        <ol className="space-y-2 text-sm text-ink-200">
-          {game.howToPlay.map((st: string, i: number) => (
-            <li key={i} className="flex gap-2.5">
-              <span className={cn('size-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5', accent.bg, accent.text)}>
-                {i + 1}
-              </span>
-              <span>{st}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="label mt-5 mb-1.5">Scoring</div>
-        <ul className="text-sm text-ink-300 space-y-1">
-          {game.scoring.map((st: string, i: number) => (
-            <li key={i}>• {st}</li>
-          ))}
-        </ul>
-        <button type="button" className="btn-primary w-full mt-6" onClick={() => setShowHelp(false)} autoFocus>
-          Got it
-        </button>
-      </Modal>
-
-      <Modal open={paused && phase === 'play' && !showHelp} title="Paused" hideClose>
-        <p className="text-ink-300 mb-6">The timer is stopped. Take a breath.</p>
-        <div className="grid gap-2.5">
-          <button type="button" className="btn-primary" onClick={() => setPaused(false)} autoFocus>
-            <Play size={18} /> Resume
+        <Modal open={showHelp} onClose={closeHelp} title={`How to play ${game.name}`} className="max-w-lg" manualReturnFocus>
+          <ol className="space-y-2 text-sm text-ink-200">
+            {game.howToPlay.map((st: string, i: number) => (
+              <li key={i} className="flex gap-2.5">
+                <span className={cn('size-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5', accent.bg, accent.text)}>
+                  {i + 1}
+                </span>
+                <span>{st}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="label mt-5 mb-1.5">Scoring</div>
+          <ul className="text-sm text-ink-300 space-y-1">
+            {game.scoring.map((st: string, i: number) => (
+              <li key={i}>• {st}</li>
+            ))}
+          </ul>
+          <button type="button" className="btn-primary w-full mt-6" onClick={closeHelp} data-autofocus>
+            Got it
           </button>
-          <button type="button" className="btn-secondary" onClick={() => restart(mode.kind !== 'daily')}>
-            <RotateCcw size={18} /> Restart
-          </button>
-          <Link to={backHref} className="btn-ghost">
-            <X size={18} /> Quit to {mode.kind === 'daily' ? 'daily challenge' : 'level select'}
-          </Link>
-        </div>
-      </Modal>
+        </Modal>
+
+        <Modal open={paused && !resuming && !showHelp && (phase === 'play' || phase === 'countdown')} title="Paused" hideClose manualReturnFocus>
+          <p className="text-ink-300 mb-6">The timer is stopped. Take a breath — you get a moment to settle before it starts again.</p>
+          <div className="grid gap-2.5">
+            <button type="button" className="btn-primary" onClick={resume} data-autofocus>
+              <Play size={18} /> Resume
+            </button>
+            <button type="button" className="btn-secondary" onClick={() => restart(mode.kind !== 'daily')}>
+              <RotateCcw size={18} /> Restart
+            </button>
+            <Link to={backHref} className="btn-ghost">
+              <X size={18} /> Quit to {mode.kind === 'daily' ? 'daily challenge' : 'level select'}
+            </Link>
+          </div>
+        </Modal>
+      </div>
+    </AnnounceContext.Provider>
+  )
+}
+
+const hasFinePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches
+
+/** Opaque panel over the stage. It covers the mounted game exactly, so the page keeps its height. */
+function StageCover({ gradient, children }: { gradient: string; children: ReactNode }) {
+  return (
+    <div className="absolute inset-0 z-10 rounded-3xl overflow-hidden bg-ink-900 border border-white/[0.08] animate-[stageIn_.3s_var(--ease-out-expo)]">
+      <div className={cn('absolute inset-0 opacity-[0.16] bg-gradient-to-br', gradient)} aria-hidden="true" />
+      <div
+        className="absolute inset-0 opacity-[0.08]"
+        style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '22px 22px' }}
+        aria-hidden="true"
+      />
+      <div className="relative h-full overflow-y-auto flex flex-col items-center p-4 sm:p-6">
+        <div className="my-auto flex flex-col items-center gap-3 sm:gap-4 text-center">{children}</div>
+      </div>
     </div>
   )
 }
 
-function announce(record: RecordOutcome) {
+/** `number` is null until the screen has settled: the ring is there, the count hasn't begun. */
+function CountdownRing({ number, progress }: { number: number | null; progress: number }) {
+  const c = 2 * Math.PI * 46
+  return (
+    <div className="cd-ring relative flex items-center justify-center shrink-0" aria-hidden="true" data-count={number ?? 'waiting'}>
+      {number !== null && <span key={`b-${number}`} className="absolute inset-0 rounded-full border-2 border-cyan-400/70 animate-[burst_.8s_ease-out_both]" />}
+      <svg className="absolute inset-0 -rotate-90" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3" />
+        <circle
+          cx="50"
+          cy="50"
+          r="46"
+          fill="none"
+          stroke="url(#cd-grad)"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - Math.min(1, progress))}
+          style={{ transition: 'stroke-dashoffset 120ms linear' }}
+        />
+        <defs>
+          <linearGradient id="cd-grad" x1="0" x2="1">
+            <stop offset="0%" stopColor="#a78bfa" />
+            <stop offset="100%" stopColor="#22d3ee" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <div
+        key={number ?? 'waiting'}
+        className={cn(
+          'cd-number font-display font-extrabold tabular-nums',
+          number === null ? 'cd-word text-ink-300' : 'text-white neon animate-[countdownPop_.8s_ease-out_both]',
+          number === 0 && 'cd-word text-gradient',
+        )}
+      >
+        {number === null ? 'Ready?' : number === 0 ? 'GO!' : number}
+      </div>
+    </div>
+  )
+}
+
+function celebrate(record: RecordOutcome) {
   if (record.leveledUpTo) {
     toast.levelUp(record.leveledUpTo, titleForPlayerLevel(record.leveledUpTo))
     playSound('levelup')
@@ -625,9 +852,9 @@ function IntroScreen({
 }) {
   const game = GAMES[gameId]
   const accent = ACCENT_CLASSES[game.accent]
-  const hasPointer = typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches
+  const hasPointer = hasFinePointer()
   return (
-    <div className="card p-6 sm:p-10 relative overflow-hidden">
+    <div className="card p-6 sm:p-10 relative overflow-clip">
       <div className={cn('absolute -top-24 -right-24 size-72 rounded-full blur-3xl opacity-30 bg-gradient-to-br', accent.gradient)} aria-hidden="true" />
       <div className="relative">
         <div className="flex items-start gap-4">
@@ -692,7 +919,7 @@ function IntroScreen({
         <div className="mt-6 grid gap-5 sm:grid-cols-2">
           <div>
             <div className="label mb-2">How to play</div>
-            <ol className="space-y-2 text-sm text-ink-200">
+            <ol id="how-to-play" className="space-y-2 text-sm text-ink-200">
               {game.howToPlay.map((s: string, i: number) => (
                 <li key={i} className="flex gap-2.5">
                   <span className={cn('size-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5', accent.bg, accent.text)}>
@@ -722,10 +949,13 @@ function IntroScreen({
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
-          <button type="button" className="btn-primary w-full sm:w-auto px-8 text-lg min-h-14" onClick={onStart} autoFocus>
+        {/* Pinned to the bottom of the screen until reached, so starting never needs a scroll. */}
+        <div className="intro-start sticky bottom-0 z-10 mt-6 -mx-6 px-6 sm:-mx-10 sm:px-10 pt-3 pb-3">
+          <button type="button" className="btn-primary w-full sm:w-auto px-8 text-lg min-h-14" onClick={onStart} data-start aria-describedby="how-to-play">
             <Play size={20} className="fill-white" /> {mode.kind === 'level' && mode.warmup ? 'Start warm-up' : 'Start'}
           </button>
+        </div>
+        <div className="mt-1">
           <label className="flex items-center gap-2 text-sm text-ink-300 cursor-pointer select-none">
             <input
               type="checkbox"

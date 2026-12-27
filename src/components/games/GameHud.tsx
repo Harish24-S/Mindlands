@@ -33,8 +33,6 @@ export function GameHud({ score, combo, progress, progressLabel, timer, lives, o
             <span
               key={scoreDelta?.key ?? 'score'}
               className={cn('stat-value text-white', scoreDelta && scoreDelta.value > 0 && 'neon animate-[scoreTick_.35s_var(--ease-spring)]')}
-              aria-live="polite"
-              aria-atomic="true"
             >
               {formatScore(score)}
             </span>

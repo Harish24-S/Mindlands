@@ -131,7 +131,9 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
           )}
           <div className="relative">
             <div className="label text-white/70">{isDaily ? 'Daily challenge' : isEndless ? 'Endless mode' : `${game.name} · Level ${config.level}`}</div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white mt-1 animate-rise">{headline}</h1>
+            <h1 tabIndex={-1} data-results-heading className="text-3xl sm:text-4xl font-extrabold text-white mt-1 animate-rise outline-none">
+              {headline}
+            </h1>
             {!isEndless && (
               <div className="mt-4 flex items-center justify-center gap-4">
                 <div className="relative">
@@ -177,6 +179,41 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
         </div>
 
         <div className="p-5 sm:p-8 grid gap-6">
+          {/* Actions */}
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {onNextQuestStep && result.completed && (
+              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onNextQuestStep}>
+                Next quest step <ArrowRight size={20} />
+              </button>
+            )}
+            {isQuest && questDone && (
+              <Link to="/quest" className="btn-primary sm:col-span-2 min-h-14 text-lg">
+                See your completed quest <ArrowRight size={20} />
+              </Link>
+            )}
+            {onNext && result.completed && (
+              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onNext}>
+                Next level <ArrowRight size={20} />
+              </button>
+            )}
+            {onEndless && (
+              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onEndless}>
+                <InfinityIcon size={20} /> Play Endless
+              </button>
+            )}
+            <button type="button" className={cn(onNext && result.completed ? 'btn-secondary' : 'btn-primary')} onClick={onRetry}>
+              <RotateCcw size={18} /> {isDaily ? 'Play again' : 'Retry'}
+            </button>
+            {onReplaySame && (
+              <button type="button" className="btn-secondary" onClick={onReplaySame} title="Replay this exact puzzle layout">
+                <Repeat size={18} /> Replay same puzzle
+              </button>
+            )}
+            <Link to="/" className="btn-ghost">
+              <Home size={18} /> Dashboard
+            </Link>
+          </div>
+
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Stat icon={<Target size={16} />} label="Accuracy" value={formatPct(result.accuracy)} />
@@ -437,45 +474,6 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
             </div>
           )}
 
-          {/* Actions */}
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {onNextQuestStep && result.completed && (
-              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onNextQuestStep} autoFocus>
-                Next quest step <ArrowRight size={20} />
-              </button>
-            )}
-            {isQuest && questDone && (
-              <Link to="/quest" className="btn-primary sm:col-span-2 min-h-14 text-lg">
-                See your completed quest <ArrowRight size={20} />
-              </Link>
-            )}
-            {onNext && result.completed && (
-              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onNext} autoFocus>
-                Next level <ArrowRight size={20} />
-              </button>
-            )}
-            {onEndless && (
-              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onEndless}>
-                <InfinityIcon size={20} /> Play Endless
-              </button>
-            )}
-            <button
-              type="button"
-              className={cn(onNext && result.completed ? 'btn-secondary' : 'btn-primary')}
-              onClick={onRetry}
-              autoFocus={!(onNext && result.completed)}
-            >
-              <RotateCcw size={18} /> {isDaily ? 'Play again' : 'Retry'}
-            </button>
-            {onReplaySame && (
-              <button type="button" className="btn-secondary" onClick={onReplaySame} title="Replay this exact puzzle layout">
-                <Repeat size={18} /> Replay same puzzle
-              </button>
-            )}
-            <Link to="/" className="btn-ghost">
-              <Home size={18} /> Dashboard
-            </Link>
-          </div>
           {/* Share card: image via native share, text + link fallback, challenge code for seeded replays */}
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 grid sm:grid-cols-[1fr_auto] gap-3 items-center">
             <div className="min-w-0">

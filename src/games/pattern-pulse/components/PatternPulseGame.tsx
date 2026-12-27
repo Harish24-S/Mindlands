@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { GameHud } from '@/components/games/GameHud'
+import { GameLayout, onArrow } from '@/components/games/GameLayout'
+import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
+import { answerFromKey, createInputGuard, MIN_REACTION_MS } from '@/lib/stage'
 import { median } from '@/lib/difficulty'
 import type { GameComponentProps } from '../../types'
 import type { PatternPulseConfig } from '../config'
@@ -62,6 +65,8 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
   const [lastOk, setLastOk] = useState<boolean | null>(null)
   const finished = useRef(false)
   const answerTimes = useRef<number[]>([])
+  const [guard] = useState(createInputGuard)
+  const announce = useAnnounce()
 
   const { elapsed, now } = useGameClock(!paused && phase !== 'done')
   const puzzle = puzzles[qi]
@@ -74,7 +79,9 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
 
   const resolve = useCallback(
     (idx: number | null) => {
-      if (phase !== 'question') return
+      if (phase !== 'question' || paused) return
+      if (idx !== null && now() - phaseStart < MIN_REACTION_MS) return // left over from the previous puzzle
+      if (!guard.once(String(qi))) return
       const ok = idx !== null && idx === answerIdx
       if (idx !== null) answerTimes.current.push(elapsed - phaseStart)
       setChosen(idx)
@@ -102,7 +109,7 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
       setPhase('feedback')
       setPhaseStart(now())
     },
-    [phase, answerIdx, combo, timed, timeLeft, qMs, now, bump, elapsed, phaseStart],
+    [phase, paused, answerIdx, combo, timed, timeLeft, qMs, now, bump, elapsed, phaseStart, guard, qi],
   )
 
   // Timeout
@@ -146,11 +153,10 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (paused || phase !== 'question') return
-      const n = Number(e.key)
-      if (n >= 1 && n <= puzzle.options.length) {
-        e.preventDefault()
-        resolve(n - 1)
-      }
+      const answer = answerFromKey(e, puzzle.options.length)
+      if (answer === null) return
+      e.preventDefault()
+      resolve(answer)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -160,117 +166,137 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
   const displaySeq = reverse ? puzzle.sequence.slice().reverse() : puzzle.sequence
   const fogged = fog && phase === 'question' && elapsed - phaseStart >= FOG_MS
 
-  return (
-    <div className="flex flex-col gap-3 sm:gap-4">
-      <GameHud
-        score={score}
-        combo={combo}
-        progress={(qi + (phase !== 'question' ? 1 : 0)) / puzzles.length}
-        progressLabel={`Puzzle ${Math.min(qi + 1, puzzles.length)}/${puzzles.length}`}
-        timer={timed ? { fraction: timeLeft / qMs, seconds: Math.ceil(timeLeft / 1000) } : null}
-        onPause={onRequestPause}
-        scoreDelta={delta}
-      />
+  const prompt = isMissingMiddle ? 'Which item is missing?' : reverse ? 'What came before?' : 'What comes next?'
+  useEffect(() => {
+    if (paused) return
+    if (phase === 'question')
+      announce(`Puzzle ${qi + 1} of ${puzzles.length}. ${prompt} ${displaySeq.map((it) => (it === null ? 'missing item' : describeItem(it))).join(', ')}.`)
+    else if (phase === 'feedback') announce(`${lastOk ? 'Correct.' : chosen === null ? "Time's up." : 'Not quite.'} ${puzzle.rule}`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, paused, qi])
 
-      <div className="glass rounded-3xl p-4 sm:p-6">
-        <div className="label text-center mb-3">
-          {isMissingMiddle ? 'Which item is missing?' : reverse ? 'What came before?' : 'What comes next?'}
-          {fog && phase === 'question' && !fogged && (
-            <span className="ml-2 text-cyan-300 normal-case tracking-normal">
-              · fades in {Math.max(0, Math.ceil((FOG_MS - (elapsed - phaseStart)) / 1000))}s
-            </span>
+  return (
+    <GameLayout
+      hud={
+        <GameHud
+          score={score}
+          combo={combo}
+          progress={(qi + (phase !== 'question' ? 1 : 0)) / puzzles.length}
+          progressLabel={`Puzzle ${Math.min(qi + 1, puzzles.length)}/${puzzles.length}`}
+          timer={timed ? { fraction: timeLeft / qMs, seconds: Math.ceil(timeLeft / 1000) } : null}
+          onPause={onRequestPause}
+          scoreDelta={delta}
+        />
+      }
+      after={
+        <div className="min-h-[52px]">
+          {phase === 'feedback' && (
+            <div
+              className={cn(
+                'glass rounded-2xl px-4 py-3 text-sm sm:text-base animate-[slideDown_.3s_ease-out]',
+                lastOk ? 'border-emerald-400/30' : 'border-coral-400/30',
+              )}
+            >
+              <span className={cn('font-display font-bold mr-2', lastOk ? 'text-emerald-400' : 'text-coral-400')}>
+                {lastOk ? 'Correct!' : chosen === null ? "Time's up." : 'Not quite.'}
+              </span>
+              <span className="text-ink-200">{puzzle.rule}</span>
+            </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" role="list" aria-label="Pattern sequence">
-          {displaySeq.map((it, i) => (
-            <div key={`${qi}-${i}`} role="listitem" className="flex items-center gap-2 sm:gap-3">
-              <div
-                className={cn(
-                  'size-14 sm:size-[72px] rounded-2xl flex items-center justify-center border transition-all',
-                  it === null
-                    ? phase === 'feedback'
-                      ? lastOk
-                        ? 'border-emerald-400/60 bg-emerald-400/10'
-                        : 'border-coral-400/60 bg-coral-400/10'
-                      : 'border-dashed border-cyan-400/60 bg-cyan-400/5 animate-[ringPulse_1.8s_ease-out_infinite]'
-                    : 'border-white/10 bg-white/[0.04]',
-                  fogged && it !== null && 'opacity-0 transition-opacity duration-700',
-                )}
-                style={{ animation: it !== null ? `rise .45s var(--ease-out-expo) both` : undefined, animationDelay: it !== null ? `${i * 70}ms` : undefined }}
-                aria-label={it === null ? 'missing item' : describeItem(it)}
-              >
-                {it === null ? (
-                  phase === 'feedback' ? (
-                    <ItemView item={puzzle.answer} size={44} />
+      }
+    >
+      <div className="flex flex-col gap-3 sm:gap-4">
+        <div className="glass rounded-3xl p-4 sm:p-6">
+          <div className="label text-center mb-3">
+            {prompt}
+            {fog && phase === 'question' && !fogged && (
+              <span className="ml-2 text-cyan-300 normal-case tracking-normal">
+                · fades in {Math.max(0, Math.ceil((FOG_MS - (elapsed - phaseStart)) / 1000))}s
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" role="list" aria-label="Pattern sequence">
+            {displaySeq.map((it, i) => (
+              <div key={`${qi}-${i}`} role="listitem" className="flex items-center gap-2 sm:gap-3">
+                <div
+                  className={cn(
+                    'seq-cell rounded-2xl flex items-center justify-center border transition-all',
+                    it === null
+                      ? phase === 'feedback'
+                        ? lastOk
+                          ? 'border-emerald-400/60 bg-emerald-400/10'
+                          : 'border-coral-400/60 bg-coral-400/10'
+                        : 'border-dashed border-cyan-400/60 bg-cyan-400/5 animate-[ringPulse_1.8s_ease-out_infinite]'
+                      : 'border-white/10 bg-white/[0.04]',
+                    fogged && it !== null && 'opacity-0 transition-opacity duration-700',
+                  )}
+                  style={{
+                    animation: it !== null ? `rise .45s var(--ease-out-expo) both` : undefined,
+                    animationDelay: it !== null ? `${i * 70}ms` : undefined,
+                  }}
+                  aria-label={it === null ? 'missing item' : describeItem(it)}
+                >
+                  {it === null ? (
+                    phase === 'feedback' ? (
+                      <ItemView item={puzzle.answer} size={44} />
+                    ) : (
+                      <span className="font-display text-3xl font-bold text-cyan-300">?</span>
+                    )
                   ) : (
-                    <span className="font-display text-3xl font-bold text-cyan-300">?</span>
-                  )
-                ) : (
-                  <ItemView item={it} size={44} />
+                    <ItemView item={it} size={44} />
+                  )}
+                </div>
+                {i < puzzle.sequence.length - 1 && (
+                  <span className="seq-arrow text-ink-400 text-lg hidden sm:inline" aria-hidden="true">
+                    ›
+                  </span>
                 )}
               </div>
-              {i < puzzle.sequence.length - 1 && (
-                <span className="text-ink-400 text-lg hidden sm:inline" aria-hidden="true">
-                  ›
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3" role="group" aria-label="Answer choices" data-board tabIndex={-1} onKeyDown={onArrow}>
+          {puzzle.options.map((opt, i) => {
+            const isAnswer = i === answerIdx
+            const isChosen = chosen === i
+            const revealed = phase === 'feedback'
+            return (
+              <button
+                key={i}
+                type="button"
+                data-idx={i}
+                aria-disabled={phase !== 'question'}
+                onClick={() => resolve(i)}
+                aria-label={`Option ${i + 1}: ${describeItem(opt)}`}
+                className={cn(
+                  'tile min-h-[88px] sm:min-h-[104px] flex-col gap-1',
+                  revealed && isAnswer && 'tile-correct',
+                  revealed && isChosen && !isAnswer && 'tile-wrong',
+                  revealed && !isAnswer && !isChosen && 'opacity-40',
+                )}
+              >
+                <span className="absolute top-2 left-2.5 text-[11px] font-bold text-ink-400 tabular-nums">{i + 1}</span>
+                {/* Keyed by puzzle so each new set of answers animates in; the button itself stays, and keeps focus. */}
+                <span key={qi} className="flex" style={{ animation: `rise .4s var(--ease-out-expo) backwards`, animationDelay: `${i * 60}ms` }}>
+                  <ItemView item={opt} size={48} />
                 </span>
-              )}
-            </div>
-          ))}
+                {revealed && isAnswer && (
+                  <span className="absolute -top-1.5 -right-1.5 size-6 rounded-full bg-emerald-400 text-ink-900 flex items-center justify-center animate-pop">
+                    <Check size={14} strokeWidth={3} />
+                  </span>
+                )}
+                {revealed && isChosen && !isAnswer && (
+                  <span className="absolute -top-1.5 -right-1.5 size-6 rounded-full bg-coral-400 text-ink-900 flex items-center justify-center animate-pop">
+                    <X size={14} strokeWidth={3} />
+                  </span>
+                )}
+              </button>
+            )
+          })}
         </div>
       </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3" role="group" aria-label="Answer choices">
-        {puzzle.options.map((opt, i) => {
-          const isAnswer = i === answerIdx
-          const isChosen = chosen === i
-          const revealed = phase === 'feedback'
-          return (
-            <button
-              key={`${qi}-${i}`}
-              type="button"
-              disabled={phase !== 'question'}
-              onClick={() => resolve(i)}
-              aria-label={`Option ${i + 1}: ${describeItem(opt)}`}
-              className={cn(
-                'tile min-h-[88px] sm:min-h-[104px] flex-col gap-1',
-                revealed && isAnswer && 'tile-correct',
-                revealed && isChosen && !isAnswer && 'tile-wrong',
-                revealed && !isAnswer && !isChosen && 'opacity-40',
-              )}
-              style={{ animation: `rise .4s var(--ease-out-expo) both`, animationDelay: `${200 + i * 60}ms` }}
-            >
-              <span className="absolute top-2 left-2.5 text-[11px] font-bold text-ink-400 tabular-nums">{i + 1}</span>
-              <ItemView item={opt} size={48} />
-              {revealed && isAnswer && (
-                <span className="absolute -top-1.5 -right-1.5 size-6 rounded-full bg-emerald-400 text-ink-900 flex items-center justify-center animate-pop">
-                  <Check size={14} strokeWidth={3} />
-                </span>
-              )}
-              {revealed && isChosen && !isAnswer && (
-                <span className="absolute -top-1.5 -right-1.5 size-6 rounded-full bg-coral-400 text-ink-900 flex items-center justify-center animate-pop">
-                  <X size={14} strokeWidth={3} />
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="min-h-[52px]" aria-live="polite">
-        {phase === 'feedback' && (
-          <div
-            className={cn(
-              'glass rounded-2xl px-4 py-3 text-sm sm:text-base animate-[slideDown_.3s_ease-out]',
-              lastOk ? 'border-emerald-400/30' : 'border-coral-400/30',
-            )}
-          >
-            <span className={cn('font-display font-bold mr-2', lastOk ? 'text-emerald-400' : 'text-coral-400')}>
-              {lastOk ? 'Correct!' : chosen === null ? "Time's up." : 'Not quite.'}
-            </span>
-            <span className="text-ink-200">{puzzle.rule}</span>
-          </div>
-        )}
-      </div>
-    </div>
+    </GameLayout>
   )
 }

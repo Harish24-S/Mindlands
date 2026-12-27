@@ -39,6 +39,8 @@ export interface GameDefinition<C extends LevelConfigBase = LevelConfigBase> {
   practises: string[]
   accent: Accent
   icon: LucideIcon
+  /** One line shown during the countdown, so the task is on screen before the first tap. */
+  objective: string
   /** Steps shown on the instruction screen. */
   howToPlay: string[]
   /** Transparent scoring rules. */

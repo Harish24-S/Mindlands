@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarDays, Globe2, Home, Map as MapIcon, Menu, Settings, UserRound, Volume2, VolumeX, X } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -36,12 +36,23 @@ export function AppShell() {
   const reduce = useReducedMotion()
   const [open, setOpen] = useState(false)
   const inGame = /^\/play\//.test(location.pathname)
+  const inSession = /^\/play\/[^/]+\/[^/]+/.test(location.pathname)
   const lvl = playerLevelFromXp(save.stats.totalXp)
   const streak = effectiveStreak(save)
 
+  // New page: start at the top and move keyboard focus into it. The link that was clicked is usually
+  // gone by now, which would leave focus on <body>. Pages that place focus themselves (a game) keep it.
+  const firstPath = useRef(location.pathname)
   useEffect(() => {
     setOpen(false)
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    if (firstPath.current === location.pathname) return
+    firstPath.current = ''
+    const main = document.getElementById('main')
+    if (main && main !== document.activeElement && main.contains(document.activeElement)) return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    const heading = main?.querySelector<HTMLElement>('h1') ?? main
+    if (heading && !heading.hasAttribute('tabindex')) heading.tabIndex = -1
+    heading?.focus({ preventScroll: true })
   }, [location.pathname])
 
   useEffect(() => {
@@ -62,7 +73,7 @@ export function AppShell() {
   }
 
   return (
-    <div className={cn('min-h-dvh flex flex-col', inGame && 'in-game')}>
+    <div className={cn('min-h-dvh flex flex-col', inGame && 'in-game', inSession && 'in-session')}>
       {/* Ambient orbs — static stage lighting behind every screen (animating full-viewport glows costs real frame time on low-end devices) */}
       {!reduce && (
         <>
@@ -74,7 +85,7 @@ export function AppShell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn-primary">
         Skip to content
       </a>
-      <header className={cn('sticky top-0 z-40 transition-all', 'bg-ink-900/70 backdrop-blur-xl border-b border-white/[0.06]')}>
+      <header data-site-header className={cn('sticky top-0 z-40 transition-all', 'bg-ink-900/70 backdrop-blur-xl border-b border-white/[0.06]')}>
         <div className="hairline-gradient h-px w-full absolute bottom-0 left-0 opacity-70" aria-hidden="true" />
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center gap-4">
           <Link
@@ -174,7 +185,7 @@ export function AppShell() {
         </nav>
       </header>
 
-      <main id="main" className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-10">
+      <main id="main" tabIndex={-1} className={cn('flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 outline-none', inSession ? 'py-3 sm:py-5' : 'py-6 sm:py-10')}>
         <div key={location.pathname} className={cn(!reduce && 'animate-rise')}>
           <Outlet />
         </div>

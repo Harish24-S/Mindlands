@@ -206,7 +206,7 @@ export function WorldMap({ world, suggested, href }: Props) {
                     )}
                   </Link>
                 ) : (
-                  <span className="block" aria-label={`Level ${lv.level}, locked — complete level ${lv.level - 1} first`}>
+                  <span className="block" role="img" aria-label={`Level ${lv.level}, locked — complete level ${lv.level - 1} first`}>
                     {node}
                   </span>
                 )}

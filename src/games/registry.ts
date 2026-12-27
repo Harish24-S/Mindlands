@@ -25,6 +25,7 @@ export const GAMES: Record<GameId, AnyGame> = {
     practises: ['Selective attention', 'Visual search', 'Processing speed'],
     accent: 'cyan',
     icon: ScanEye,
+    objective: 'Tap every tile that matches the target shown above the grid.',
     howToPlay: [
       'The target symbol appears above the grid (two targets on later levels).',
       'Tap every tile that matches the target exactly — same shape and same colour.',
@@ -54,6 +55,7 @@ export const GAMES: Record<GameId, AnyGame> = {
     practises: ['Working memory', 'Spatial sequence recall', 'Sustained attention'],
     accent: 'violet',
     icon: Grid3x3,
+    objective: 'Watch the tiles light up, then tap them back when the board says so.',
     howToPlay: [
       'Watch the tiles light up in order. Pausing is disabled during playback.',
       'When the board says "Repeat", tap the tiles in the same order.',
@@ -83,6 +85,7 @@ export const GAMES: Record<GameId, AnyGame> = {
     practises: ['Inductive reasoning', 'Pattern recognition', 'Numerical fluency'],
     accent: 'coral',
     icon: Shapes,
+    objective: 'Work out the rule, then pick the item that fills the “?” slot.',
     howToPlay: [
       'Study the sequence and work out the rule.',
       'Choose the item that fills the "?" slot from four options.',
@@ -112,6 +115,7 @@ export const GAMES: Record<GameId, AnyGame> = {
     practises: ['Task switching', 'Inhibitory control', 'Reaction speed'],
     accent: 'lime',
     icon: Shuffle,
+    objective: 'Read the rule in the banner, then tap the button that follows it.',
     howToPlay: [
       'Read the active rule in the banner.',
       'A coloured shape appears. Tap the button that satisfies the rule.',

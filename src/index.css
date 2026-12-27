@@ -122,6 +122,14 @@
   0% { transform: scale(0.6); opacity: 0.9; }
   100% { transform: scale(1.6); opacity: 0; }
 }
+@keyframes tapFlash {
+  0% { background-color: rgb(52 211 153 / 0.5); box-shadow: 0 0 28px -2px rgb(52 211 153 / 0.9); }
+  100% { background-color: rgb(52 211 153 / 0.14); box-shadow: none; }
+}
+@keyframes stageIn {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes stampIn {
   0% { transform: scale(2.2) rotate(-14deg); opacity: 0; }
   55% { transform: scale(0.94) rotate(-6deg); opacity: 1; }
@@ -195,7 +203,8 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-ink-900 text-ink-100 font-sans antialiased min-h-dvh overflow-x-hidden;
+    /* clip, not hidden: hidden would make <body> a scroll container and break every sticky element */
+    @apply bg-ink-900 text-ink-100 font-sans antialiased min-h-dvh overflow-x-clip;
     background-image:
       radial-gradient(1100px 600px at 10% -10%, rgb(124 58 237 / 0.22), transparent 60%),
       radial-gradient(900px 500px at 100% 0%, rgb(6 182 212 / 0.16), transparent 60%),
@@ -216,7 +225,7 @@
   h1, h2, h3, h4 {
     @apply font-display tracking-tight;
   }
-  button {
+  button, .tile {
     touch-action: manipulation;
   }
   :focus-visible {
@@ -493,13 +502,20 @@
     background-size: 200% 100%;
     animation: var(--animate-shimmer);
   }
-  .tile:hover:not(:disabled) {
+  .tile:hover:not(:disabled, [aria-disabled='true']) {
     @apply bg-white/[0.09] border-white/[0.2];
     transform: translateY(-2px);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 10px 24px -12px rgb(34 211 238 / 0.45);
   }
-  .tile:active:not(:disabled) { transform: scale(0.94); transition-duration: 80ms; }
+  .tile:active:not(:disabled, [aria-disabled='true']) { transform: scale(0.94); transition-duration: 80ms; }
   .tile:focus-visible { outline-offset: 2px; }
+  /* Tiles stay focusable while input is closed (aria-disabled), so keyboard focus survives between rounds. */
+  .tile[aria-disabled='true'] { cursor: default; }
+  .tile-tapped {
+    border-color: rgb(52 211 153 / 0.65);
+    background-color: rgb(52 211 153 / 0.14);
+    animation: tapFlash .32s ease-out;
+  }
   .tile-correct {
     @apply border-emerald-400/70 bg-emerald-400/15;
     box-shadow: 0 0 0 1px rgb(52 211 153 / 0.4), 0 0 28px -4px rgb(52 211 153 / 0.7);
@@ -526,4 +542,66 @@
   .prose-bd strong { @apply text-white; }
   .scrollbar-none { scrollbar-width: none; }
   .scrollbar-none::-webkit-scrollbar { display: none; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Game session layout                                                  */
+/* ------------------------------------------------------------------ */
+/* Headings and panels that receive focus from script are not controls, so they show no ring. */
+h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
+
+/* --board-h is the height left for the board once the header, top bar, HUD and instruction
+   are on screen. Boards size themselves from it (see boardWidth in GameLayout.tsx). */
+.game-stage {
+  --board-h: calc(100svh - 340px);
+  position: relative;
+  outline: none;
+}
+.game-layout, .game-side { display: flex; flex-direction: column; gap: 0.75rem; }
+.game-board { min-width: 0; }
+.game-board [data-board] { outline: none; }
+/* Only for keyboard players: a ring round the whole board would be noise for touch and mouse. */
+.game-session[data-keys] .game-board [data-board]:focus-visible {
+  outline: 2px solid rgb(34 211 238 / 0.7);
+  outline-offset: 6px;
+  border-radius: 1rem;
+}
+.seq-cell { width: 3.5rem; height: 3.5rem; }
+.cd-ring {
+  --ring: clamp(6.5rem, 24svh, 12rem);
+  width: var(--ring);
+  height: var(--ring);
+}
+.cd-number { font-size: calc(var(--ring) * 0.6); line-height: 1; }
+.cd-number.cd-word { font-size: calc(var(--ring) * 0.27); }
+.intro-start {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgb(16 21 42 / 0.97) 70%, transparent);
+}
+@media (min-width: 640px) {
+  .game-stage { --board-h: calc(100svh - 374px); }
+  .game-layout, .game-side { gap: 1rem; }
+  .seq-cell { width: 4.5rem; height: 4.5rem; }
+}
+/* Short screens: the site header scrolls away during a game so the board gets the height. */
+@media (max-height: 560px) {
+  .in-session [data-site-header] { position: static; }
+  .game-stage { --board-h: calc(100svh - 210px); min-height: calc(100svh - 16px); }
+}
+/* A phone on its side: HUD and instruction beside the board. */
+@media (max-height: 560px) and (min-width: 640px) {
+  .in-session .game-session { max-width: 60rem; }
+  .game-stage { --board-h: calc(100svh - 28px); }
+  .game-layout {
+    display: grid;
+    grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0.75rem 1rem;
+    align-items: start;
+  }
+  .seq-cell { width: 3rem; height: 3rem; }
+  .seq-arrow { display: none; }
+  .game-side { grid-column: 1; grid-row: 1; gap: 0.75rem; }
+  .game-after { grid-column: 1; grid-row: 2; }
+  .game-board { grid-column: 2; grid-row: 1 / span 2; }
 }

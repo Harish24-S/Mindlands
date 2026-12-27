@@ -11,25 +11,69 @@ interface Props {
   className?: string
   /** Hide the close button (e.g. pause menu that must use explicit actions). */
   hideClose?: boolean
+  /** The caller places focus itself after closing (a game puts it back on the board). */
+  manualReturnFocus?: boolean
 }
 
-export function Modal({ open, onClose, title, children, className, hideClose }: Props) {
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+export function Modal({ open, onClose, title, children, className, hideClose, manualReturnFocus }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
+  // Read through refs: callers pass inline handlers, and re-running the effect would steal focus on every render.
+  const onCloseRef = useRef(onClose)
+  const manualRef = useRef(manualReturnFocus)
+  useEffect(() => {
+    onCloseRef.current = onClose
+    manualRef.current = manualReturnFocus
+  })
+
   useEffect(() => {
     if (!open) return
-    const prev = document.activeElement as HTMLElement | null
+    const panel = panelRef.current
+    // React applies autoFocus before effects run, so the opener is only known if nothing inside has focus yet.
+    const active = document.activeElement as HTMLElement | null
+    const opener = active && !panel?.contains(active) ? active : null
+    const focusables = () => [...(panel?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])]
+    ;(panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel)?.focus({ preventScroll: true })
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && onClose) onClose()
+      if (e.key === 'Escape' && onCloseRef.current) {
+        e.stopPropagation() // the page underneath must not also react (Escape pauses a game)
+        onCloseRef.current()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const items = focusables()
+      if (!items.length) {
+        e.preventDefault()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const at = document.activeElement
+      const outside = !panel?.contains(at)
+      if (e.shiftKey && (at === first || at === panel || outside)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (at === last || outside)) {
+        e.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    panelRef.current?.focus()
+
+    // Lock scrolling on the root element and keep the scrollbar's space, so nothing behind the dialog moves.
+    const root = document.documentElement
+    const gutter = window.innerWidth - root.clientWidth
+    root.style.overflow = 'hidden'
+    if (gutter > 0) root.style.paddingRight = `${gutter}px`
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-      prev?.focus?.()
+      root.style.overflow = ''
+      root.style.paddingRight = ''
+      if (!manualRef.current && opener?.isConnected) opener.focus({ preventScroll: true })
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return createPortal(
@@ -41,7 +85,7 @@ export function Modal({ open, onClose, title, children, className, hideClose }: 
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={cn('relative glass-strong rounded-3xl w-full max-w-md p-6 sm:p-8 animate-pop outline-none', className)}
+        className={cn('relative glass-strong rounded-3xl w-full max-w-md max-h-full overflow-y-auto p-6 sm:p-8 animate-pop outline-none', className)}
       >
         {!hideClose && onClose && (
           <button type="button" className="btn-icon absolute top-3 right-3" onClick={onClose} aria-label="Close">
