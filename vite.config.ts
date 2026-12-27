@@ -1,0 +1,21 @@
+import { defineConfig, loadEnv } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import path from 'node:path'
+
+// https://vite.dev/config/
+export default defineConfig(({ mode }) => {
+  process.env.VITE_SITE_URL = (process.env.VITE_SITE_URL || loadEnv(mode, process.cwd()).VITE_SITE_URL || 'https://mindlands.example.com').replace(/\/$/, '')
+  return {
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        '@': path.resolve(import.meta.dirname, 'src'),
+      },
+    },
+    build: {
+      target: 'es2020',
+      sourcemap: false,
+    },
+  }
+})

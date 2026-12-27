@@ -1,0 +1,3 @@
+# ads.txt — populate after AdSense approval. Format (one line, no placeholders left in):
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+# Until then this file is intentionally empty of entries.

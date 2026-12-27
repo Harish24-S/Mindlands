@@ -1,0 +1,9 @@
+# Mindlands — allow all well-behaved crawlers.
+User-agent: *
+Allow: /
+Disallow: /play/
+Disallow: /progress
+Disallow: /settings
+
+# Replace with your real domain (also set VITE_SITE_URL).
+Sitemap: https://mindlands.example.com/sitemap.xml

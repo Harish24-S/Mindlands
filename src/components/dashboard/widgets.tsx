@@ -1,0 +1,256 @@
+import { Link } from 'react-router-dom'
+import { ProgressBar } from '@/components/common/ProgressBar'
+import { Stars } from '@/components/common/Stars'
+import { AchievementBadge } from '@/components/progression/AchievementBadge'
+import { ShareButton } from '@/components/common/ShareButton'
+import { ACHIEVEMENTS } from '@/lib/achievements'
+import { cn } from '@/lib/cn'
+import { effectiveStreak, weeklySummary } from '@/lib/progression'
+import { formatScore, playerLevelFromXp } from '@/lib/scoring'
+import { useSave } from '@/lib/store'
+import { GAMES } from '@/games/registry'
+import type { HistoryEntry } from '@/types'
+
+export function StatTile({
+  label,
+  value,
+  sub,
+  accent = 'text-white',
+  icon,
+}: {
+  label: string
+  value: string
+  sub?: string
+  accent?: string
+  icon?: React.ReactNode
+}) {
+  return (
+    <div className="card p-4 sm:p-5">
+      <div className="flex items-center justify-between">
+        <span className="label">{label}</span>
+        {icon}
+      </div>
+      <div className={cn('stat-value mt-2', accent)}>{value}</div>
+      {sub && <div className="text-xs text-ink-300 mt-1.5">{sub}</div>}
+    </div>
+  )
+}
+
+export function PlayerLevelCard() {
+  const save = useSave()
+  const lvl = playerLevelFromXp(save.stats.totalXp)
+  return (
+    <div className="card p-5 sm:p-6 relative overflow-hidden">
+      <div className="absolute -top-10 -left-10 size-40 rounded-full bg-violet-500/20 blur-3xl" aria-hidden="true" />
+      <div className="relative flex items-center gap-4">
+        <div className="relative size-16 shrink-0">
+          <svg viewBox="0 0 64 64" className="size-16 -rotate-90">
+            <circle cx="32" cy="32" r="28" stroke="rgba(255,255,255,0.08)" strokeWidth="6" fill="none" />
+            <circle
+              cx="32"
+              cy="32"
+              r="28"
+              stroke="url(#lvl-grad)"
+              strokeWidth="6"
+              fill="none"
+              strokeLinecap="round"
+              strokeDasharray={2 * Math.PI * 28}
+              strokeDashoffset={2 * Math.PI * 28 * (1 - lvl.progress)}
+              style={{ transition: 'stroke-dashoffset .8s var(--ease-out-expo)' }}
+            />
+            <defs>
+              <linearGradient id="lvl-grad" x1="0" x2="1">
+                <stop offset="0%" stopColor="#8b5cf6" />
+                <stop offset="100%" stopColor="#22d3ee" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xl text-white">{lvl.level}</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="label">Player level</div>
+          <div className="font-display text-xl font-bold text-white">{lvl.title}</div>
+          <div className="text-xs text-ink-300 tabular-nums mt-0.5">
+            {formatScore(lvl.current)} / {formatScore(lvl.needed)} XP to level {lvl.level + 1}
+          </div>
+          <ProgressBar value={lvl.progress} size="sm" className="mt-2" label="XP progress" />
+        </div>
+      </div>
+      <div className="relative mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="rounded-xl bg-white/[0.04] py-2">
+          <div className="font-display font-bold text-white text-base tabular-nums">{formatScore(save.stats.totalXp)}</div>
+          <div className="text-ink-400 uppercase tracking-wider text-[10px]">Total XP</div>
+        </div>
+        <div className="rounded-xl bg-white/[0.04] py-2">
+          <div className="font-display font-bold text-white text-base tabular-nums">{save.stats.gamesCompleted}</div>
+          <div className="text-ink-400 uppercase tracking-wider text-[10px]">Completed</div>
+        </div>
+        <div className="rounded-xl bg-white/[0.04] py-2">
+          <div className="font-display font-bold text-white text-base tabular-nums">🔥 {effectiveStreak(save)}</div>
+          <div className="text-ink-400 uppercase tracking-wider text-[10px]">Day streak</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function WeeklyChart() {
+  const save = useSave()
+  const w = weeklySummary(save)
+  const max = Math.max(1, ...w.days.map((d) => d.xp))
+  return (
+    <div className="card p-5 sm:p-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="label">This week</div>
+          <div className="font-display text-xl font-bold text-white">
+            {w.activeDays} active day{w.activeDays === 1 ? '' : 's'}
+          </div>
+        </div>
+        <div className="text-right text-xs text-ink-300">
+          <div>
+            <span className="text-white font-semibold">{w.totalPlays}</span> plays
+          </div>
+          <div>
+            <span className="text-white font-semibold">{formatScore(w.totalXp)}</span> XP
+          </div>
+        </div>
+      </div>
+      <div
+        className="mt-4 grid grid-cols-7 gap-2 items-end h-28"
+        role="img"
+        aria-label={`XP per day over the last 7 days: ${w.days.map((d) => `${d.label} ${d.xp}`).join(', ')}`}
+      >
+        {w.days.map((d, i) => (
+          <div key={d.date} className="flex flex-col items-center gap-1.5 h-full justify-end">
+            <div className="w-full rounded-lg bg-white/[0.05] relative flex-1 flex items-end overflow-hidden">
+              <div
+                className={cn(
+                  'w-full rounded-lg bg-gradient-to-t transition-all duration-700',
+                  d.active ? 'from-violet-500 to-cyan-400' : 'from-white/5 to-white/5',
+                )}
+                style={{ height: `${Math.max(d.active ? 12 : 4, (d.xp / max) * 100)}%`, transitionDelay: `${i * 60}ms` }}
+              />
+            </div>
+            <span className={cn('text-[11px] font-semibold', i === 6 ? 'text-cyan-300' : 'text-ink-400')}>{d.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function AchievementGrid({ limit, showLocked = true }: { limit?: number; showLocked?: boolean }) {
+  const save = useSave()
+  const list = ACHIEVEMENTS.filter((a) => showLocked || save.achievements[a.id])
+    .sort((a, b) => Number(Boolean(save.achievements[b.id])) - Number(Boolean(save.achievements[a.id])))
+    .slice(0, limit)
+  return (
+    <ul className={cn('grid gap-2.5', limit ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3')} aria-label="Achievements">
+      {list.map((a) => {
+        const at = save.achievements[a.id]
+        return (
+          <li
+            key={a.id}
+            className={cn(
+              'rounded-2xl border p-3 flex items-center gap-3 transition-colors',
+              at
+                ? 'border-amber-400/30 bg-gradient-to-br from-amber-400/[0.09] to-transparent hover:border-amber-400/50'
+                : 'border-white/[0.06] bg-white/[0.02] opacity-75',
+            )}
+            title={at ? `Unlocked ${new Date(at).toLocaleDateString()}` : 'Locked'}
+          >
+            <AchievementBadge id={a.id} unlocked={Boolean(at)} size={48} />
+            <div className="min-w-0">
+              <div className={cn('font-display font-semibold text-sm leading-tight', at ? 'text-white' : 'text-ink-200')}>{a.name}</div>
+              <div className="text-[11px] text-ink-400 mt-0.5 leading-snug">{a.description}</div>
+              <div
+                className={cn(
+                  'text-[10px] uppercase tracking-wider mt-1 font-bold',
+                  a.tier === 'gold' ? 'text-amber-300' : a.tier === 'silver' ? 'text-ink-200' : 'text-orange-300',
+                )}
+              >
+                {a.tier}
+                {at ? ` · ${new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}
+              </div>
+              {at && !limit && (
+                <ShareButton
+                  size="sm"
+                  label="Share"
+                  className="mt-2"
+                  data={{
+                    kind: 'achievement',
+                    headline: 'Achievement unlocked',
+                    title: a.name,
+                    subtitle: a.description,
+                    url: `${window.location.origin}/progress`,
+                    accent: a.tier === 'gold' ? ['#fbbf24', '#f43f5e'] : a.tier === 'silver' ? ['#c7d2fe', '#22d3ee'] : ['#f6b26b', '#8b5cf6'],
+                    chips: [{ label: 'Unlocked', value: new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }],
+                  }}
+                />
+              )}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+export function HistoryList({ entries, emptyText = 'No games yet — your recent activity will appear here.' }: { entries: HistoryEntry[]; emptyText?: string }) {
+  if (entries.length === 0) return <div className="text-sm text-ink-300 py-6 text-center rounded-2xl border border-dashed border-white/10">{emptyText}</div>
+  return (
+    <ul className="divide-y divide-white/[0.06]">
+      {entries.map((h) => {
+        const g = GAMES[h.gameId]
+        const Icon = g.icon
+        const label = h.mode.kind === 'level' ? `Level ${h.mode.level}` : h.mode.kind === 'endless' ? 'Endless' : 'Daily'
+        return (
+          <li key={h.id} className="py-2.5 flex items-center gap-3">
+            <span className="size-9 rounded-xl bg-white/[0.05] flex items-center justify-center shrink-0">
+              <Icon size={16} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-white truncate">
+                {g.name} <span className="text-ink-400 font-normal">· {label}</span>
+                {h.isRecord && <span className="ml-2 text-[10px] uppercase tracking-wider text-amber-300 font-bold">Best</span>}
+              </div>
+              <div className="text-xs text-ink-400">
+                {new Date(h.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ·{' '}
+                {Math.round(h.accuracy * 100)}% · +{h.xp} XP
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="font-display font-bold text-white tabular-nums">{formatScore(h.score)}</div>
+              {h.mode.kind !== 'endless' && <Stars value={h.stars} size={11} />}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+export function PersonalBests() {
+  const save = useSave()
+  return (
+    <ul className="grid gap-2">
+      {Object.values(GAMES).map((g) => {
+        const pg = save.stats.perGame[g.id]
+        const Icon = g.icon
+        return (
+          <li key={g.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] px-3.5 py-2.5">
+            <Icon size={18} className="text-ink-200" />
+            <Link to={`/play/${g.id}`} className="text-sm font-semibold text-white flex-1 hover:underline underline-offset-4">
+              {g.name}
+            </Link>
+            <div className="text-right">
+              <div className="font-display font-bold text-white tabular-nums">{pg.bestScore ? formatScore(pg.bestScore) : '—'}</div>
+              {pg.bestEndlessStage > 0 && <div className="text-[10px] text-ink-400">Endless: stage {pg.bestEndlessStage}</div>}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
