@@ -194,11 +194,11 @@ export function WorldPage() {
 
       <header
         className={cn(
-          'scene-host relative overflow-hidden rounded-[2rem] px-5 pb-5 pt-28 sm:px-8 sm:pt-40 sm:pb-8 md:pt-8 bg-[var(--card)]',
+          'scene-host relative overflow-hidden rounded-[2rem] px-5 pb-5 pt-28 sm:px-8 sm:pt-40 sm:pb-8 lg:pt-8 bg-[var(--card)]',
           `accent-${game.accent}`,
         )}
       >
-        <div className="scene-header absolute inset-x-0 top-0 h-48 md:left-auto md:h-full md:w-[32rem]" aria-hidden="true">
+        <div className="scene-header absolute inset-x-0 top-0 h-48 lg:left-auto lg:h-full lg:w-[32rem]" aria-hidden="true">
           <GameScene gameId={game.id} />
         </div>
         <div className="relative flex flex-col items-stretch sm:items-start gap-5">
