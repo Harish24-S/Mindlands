@@ -22,7 +22,7 @@ export function TimerRing({ fraction, seconds, size = 56, className, label = 'Ti
       role="timer"
       aria-label={`${label}: ${seconds} seconds`}
     >
-      <svg width={size} height={size} className="-rotate-90">
+      <svg width={size} height={size} className="-rotate-90 overflow-visible">
         <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.08)" strokeWidth={5} fill="none" />
         <circle
           cx={size / 2}

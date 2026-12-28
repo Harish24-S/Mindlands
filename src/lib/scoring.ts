@@ -2,6 +2,8 @@ import type { GameResult, Tier } from '@/types'
 
 export const LEVELS_PER_GAME = 12
 
+export const TIERS: Tier[] = ['Beginner', 'Intermediate', 'Advanced', 'Expert']
+
 export function tierForLevel(level: number): Tier {
   if (level <= 3) return 'Beginner'
   if (level <= 6) return 'Intermediate'

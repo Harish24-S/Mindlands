@@ -6,6 +6,7 @@ import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
 import { playSound } from '@/lib/audio'
+import { burstTile } from '@/lib/fx'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
 import { createInputGuard, gridMove } from '@/lib/stage'
@@ -177,6 +178,7 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       })
       setCorrect((c) => c + 1)
       bump(pts)
+      burstTile(id, combo + 1)
       playSound('correct')
       if (round.mode === 'shift' && !shifted && nextFound.size >= round.shiftAfter) {
         setShifted(true)

@@ -4,6 +4,7 @@ import { Stars } from '@/components/common/Stars'
 import { AchievementBadge } from '@/components/progression/AchievementBadge'
 import { ShareButton } from '@/components/common/ShareButton'
 import { ACHIEVEMENTS } from '@/lib/achievements'
+import { achievementProgress, closestAchievements } from '@/lib/achievementProgress'
 import { cn } from '@/lib/cn'
 import { effectiveStreak, weeklySummary } from '@/lib/progression'
 import { formatScore, playerLevelFromXp } from '@/lib/scoring'
@@ -99,7 +100,7 @@ export function WeeklyChart() {
   const w = weeklySummary(save)
   const max = Math.max(1, ...w.days.map((d) => d.xp))
   return (
-    <div className="card p-5 sm:p-6">
+    <div className="card p-5 sm:p-6 flex flex-col">
       <div className="flex items-center justify-between">
         <div>
           <div className="label">This week</div>
@@ -117,7 +118,7 @@ export function WeeklyChart() {
         </div>
       </div>
       <div
-        className="mt-4 grid grid-cols-7 gap-2 items-end h-28"
+        className="mt-5 grid grid-cols-7 gap-2 items-end flex-1 min-h-36"
         role="img"
         aria-label={`XP per day over the last 7 days: ${w.days.map((d) => `${d.label} ${d.xp}`).join(', ')}`}
       >
@@ -126,13 +127,13 @@ export function WeeklyChart() {
             <div className="w-full rounded-lg bg-white/[0.05] relative flex-1 flex items-end overflow-hidden">
               <div
                 className={cn(
-                  'w-full rounded-lg bg-gradient-to-t transition-all duration-700',
-                  d.active ? 'from-violet-500 to-cyan-400' : 'from-white/5 to-white/5',
+                  'w-full rounded-lg bar-grow-y',
+                  d.active ? (i === 6 ? 'bg-gradient-to-t from-amber-500 to-amber-300' : 'bg-gradient-to-t from-violet-600 to-violet-400') : 'bg-white/5',
                 )}
-                style={{ height: `${Math.max(d.active ? 12 : 4, (d.xp / max) * 100)}%`, transitionDelay: `${i * 60}ms` }}
+                style={{ height: `${Math.max(d.active ? 12 : 4, (d.xp / max) * 100)}%`, animationDelay: `${i * 60}ms` }}
               />
             </div>
-            <span className={cn('text-[11px] font-semibold', i === 6 ? 'text-cyan-300' : 'text-ink-400')}>{d.label}</span>
+            <span className={cn('text-[11px] font-semibold', i === 6 ? 'text-amber-300' : 'text-ink-300')}>{d.label}</span>
           </div>
         ))}
       </div>
@@ -149,6 +150,7 @@ export function AchievementGrid({ limit, showLocked = true }: { limit?: number; 
     <ul className={cn('grid gap-2.5', limit ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3')} aria-label="Achievements">
       {list.map((a) => {
         const at = save.achievements[a.id]
+        const prog = at ? null : achievementProgress(save, a.id)
         return (
           <li
             key={a.id}
@@ -156,14 +158,22 @@ export function AchievementGrid({ limit, showLocked = true }: { limit?: number; 
               'rounded-2xl border p-3 flex items-center gap-3 transition-colors',
               at
                 ? 'border-amber-400/30 bg-gradient-to-br from-amber-400/[0.09] to-transparent hover:border-amber-400/50'
-                : 'border-white/[0.06] bg-white/[0.02] opacity-75',
+                : 'border-white/[0.06] bg-white/[0.02]',
             )}
             title={at ? `Unlocked ${new Date(at).toLocaleDateString()}` : 'Locked'}
           >
             <AchievementBadge id={a.id} unlocked={Boolean(at)} size={48} />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className={cn('font-display font-semibold text-sm leading-tight', at ? 'text-white' : 'text-ink-200')}>{a.name}</div>
-              <div className="text-[11px] text-ink-400 mt-0.5 leading-snug">{a.description}</div>
+              <div className="text-xs text-ink-300 mt-0.5 leading-snug">{a.description}</div>
+              {prog && prog.value > 0 && (
+                <div className="mt-2 flex items-center gap-2">
+                  <ProgressBar value={prog.value / prog.target} size="sm" color="amber" label={`${a.name}: ${prog.value} of ${prog.target}`} />
+                  <span className="text-xs text-ink-200 tabular-nums">
+                    {formatScore(prog.value)}/{formatScore(prog.target)}
+                  </span>
+                </div>
+              )}
               <div
                 className={cn(
                   'text-[10px] uppercase tracking-wider mt-1 font-bold',
@@ -207,8 +217,8 @@ export function HistoryList({ entries, emptyText = 'No games yet — your recent
         const label = h.mode.kind === 'level' ? `Level ${h.mode.level}` : h.mode.kind === 'endless' ? 'Endless' : 'Daily'
         return (
           <li key={h.id} className="py-2.5 flex items-center gap-3">
-            <span className="size-9 rounded-xl bg-white/[0.05] flex items-center justify-center shrink-0">
-              <Icon size={16} />
+            <span className={cn('game-icon size-10 !rounded-xl', `accent-${g.accent}`)}>
+              <Icon size={18} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold text-white truncate">
@@ -233,24 +243,97 @@ export function HistoryList({ entries, emptyText = 'No games yet — your recent
 
 export function PersonalBests() {
   const save = useSave()
+  const top = Math.max(1, ...Object.values(GAMES).map((g) => save.stats.perGame[g.id].bestScore))
   return (
-    <ul className="grid gap-2">
-      {Object.values(GAMES).map((g) => {
+    <ul className="grid gap-4 flex-1 content-around">
+      {Object.values(GAMES).map((g, i) => {
         const pg = save.stats.perGame[g.id]
         const Icon = g.icon
         return (
-          <li key={g.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] px-3.5 py-2.5">
-            <Icon size={18} className="text-ink-200" />
-            <Link to={`/play/${g.id}`} className="text-sm font-semibold text-white flex-1 hover:underline underline-offset-4">
-              {g.name}
-            </Link>
-            <div className="text-right">
-              <div className="font-display font-bold text-white tabular-nums">{pg.bestScore ? formatScore(pg.bestScore) : '—'}</div>
-              {pg.bestEndlessStage > 0 && <div className="text-[10px] text-ink-400">Endless: stage {pg.bestEndlessStage}</div>}
+          <li key={g.id} className={cn('flex items-center gap-3', `accent-${g.accent}`)}>
+            <span className="game-icon size-10 !rounded-xl">
+              <Icon size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <Link to={`/play/${g.id}`} className="text-sm font-semibold text-white hover:underline underline-offset-4 py-1 -my-1">
+                  {g.name}
+                </Link>
+                <span className="font-display font-bold text-white tabular-nums">{pg.bestScore ? formatScore(pg.bestScore) : '—'}</span>
+              </div>
+              <div className="mt-1.5 h-2 rounded-full bg-white/[0.08] overflow-hidden" aria-hidden="true">
+                <div
+                  className="h-full rounded-full bar-grow-x"
+                  style={{ width: `${(pg.bestScore / top) * 100}%`, background: 'linear-gradient(90deg, var(--a2), var(--a1))', animationDelay: `${i * 90}ms` }}
+                />
+              </div>
+              {pg.bestEndlessStage > 0 && <div className="text-xs text-ink-300 mt-1">Endless: stage {pg.bestEndlessStage}</div>}
             </div>
           </li>
         )
       })}
     </ul>
+  )
+}
+
+/** Dashboard badges: the shelf you have, then the ones within reach. */
+export function BadgeShelf() {
+  const save = useSave()
+  const owned = ACHIEVEMENTS.filter((a) => save.achievements[a.id]).sort((a, b) => save.achievements[b.id].localeCompare(save.achievements[a.id]))
+  const near = closestAchievements(save, 3)
+  const fresh = ACHIEVEMENTS.filter((a) => !save.achievements[a.id] && !near.some((n) => n.def.id === a.id)).slice(0, Math.max(0, 3 - near.length))
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_1.35fr] items-start">
+      <div>
+        {owned.length > 0 ? (
+          <ul className="flex flex-wrap gap-3" aria-label="Latest badges">
+            {owned.slice(0, 8).map((a) => (
+              <li key={a.id} className="w-[72px] text-center">
+                <span className="inline-block transition-transform duration-300 ease-[var(--ease-spring)] hover:-translate-y-1.5 hover:rotate-3">
+                  <AchievementBadge id={a.id} unlocked size={64} />
+                </span>
+                <span className="block text-xs text-ink-200 leading-tight mt-1">{a.name}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-ink-200">Your first badge is one completed level away.</p>
+        )}
+      </div>
+      <div>
+        <h3 className="font-display font-bold text-white mb-3">Within reach</h3>
+        <ul className="grid gap-3">
+          {near.map(({ def, progress }) => (
+            <BadgeProgress key={def.id} id={def.id} name={def.name} description={def.description} value={progress.value} target={progress.target} />
+          ))}
+          {fresh.map((a) => (
+            <BadgeProgress key={a.id} id={a.id} name={a.name} description={a.description} />
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+export function BadgeProgress({ id, name, description, value, target }: { id: string; name: string; description: string; value?: number; target?: number }) {
+  return (
+    <li className="flex items-center gap-3">
+      <AchievementBadge id={id} unlocked={false} size={46} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="font-display font-semibold text-white text-sm">{name}</span>
+          {target !== undefined && value !== undefined && (
+            <span className="text-sm text-ink-200 tabular-nums">
+              {formatScore(value)}/{formatScore(target)}
+            </span>
+          )}
+        </div>
+        {target !== undefined && value !== undefined ? (
+          <ProgressBar value={value / target} color="amber" className="mt-1.5" label={`${name}: ${value} of ${target}`} />
+        ) : (
+          <p className="text-sm text-ink-300">{description}</p>
+        )}
+      </div>
+    </li>
   )
 }

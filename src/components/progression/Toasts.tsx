@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { Award, Sparkles } from 'lucide-react'
 import { ACHIEVEMENT_MAP } from '@/lib/achievements'
+import { burst, GOLD } from '@/lib/fx'
 import { AchievementBadge } from './AchievementBadge'
 
 export interface Toast {
@@ -44,9 +45,16 @@ function ToastItem({ t }: { t: Toast }) {
   useEffect(() => {
     const id = window.setTimeout(() => toast.dismiss(t.id), t.kind === 'info' ? 9000 : 4200)
     return () => clearTimeout(id)
-  }, [t.id])
+  }, [t.id, t.kind])
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (t.kind === 'info') return
+    const id = window.setTimeout(() => burst(ref.current?.firstElementChild, { colors: GOLD, count: 14, shape: 'star', power: 4 }), 380)
+    return () => clearTimeout(id)
+  }, [t.kind])
   return (
     <div
+      ref={ref}
       className="glass-strong rounded-2xl px-4 py-3 flex items-center gap-3 min-w-[260px] max-w-sm pointer-events-auto border-amber-400/30 animate-[slideDown_.35s_var(--ease-spring)_both]"
       role="status"
     >

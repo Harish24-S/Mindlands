@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Award, Check, Home, Infinity as InfinityIcon, Repeat, RotateCcw, Share2, Sparkles, Target, Timer, X } from 'lucide-react'
+import { ArrowRight, Award, Check, Home, Infinity as InfinityIcon, LockOpen, Repeat, RotateCcw, Share2, Sparkles, Target, Timer, X } from 'lucide-react'
 import { Confetti } from '@/components/common/Confetti'
 import { CountUp } from '@/components/common/CountUp'
-import { ProgressBar } from '@/components/common/ProgressBar'
-import { Stars } from '@/components/common/Stars'
 import { AchievementBadge } from '@/components/progression/AchievementBadge'
 import { ACHIEVEMENT_MAP } from '@/lib/achievements'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import type { RecordOutcome } from '@/lib/progression'
-import { formatPct, formatScore, formatTime, playerLevelFromXp, starScoreCutoffs } from '@/lib/scoring'
+import { formatPct, formatScore, formatTime, starScoreCutoffs } from '@/lib/scoring'
 import { ACCENT_CLASSES } from '@/games/registry'
 import type { GameDefinition, LevelConfigBase } from '@/games/types'
 import type { GameResult } from '@/types'
 import { ShareButton } from '@/components/common/ShareButton'
+import { BadgesNear, RecommendedGame, StarRow, XpGain } from './ResultsParts'
 import { challengeCode, challengeUrl, type ShareCardData } from '@/lib/shareCard'
 import { WORLDS, locationIndexForLevel, isLocationOpen } from '@/lib/worlds'
 import { CalendarRange, MapPin } from 'lucide-react'
@@ -39,10 +38,16 @@ interface Props {
 export function ResultsScreen({ game, config, result, record, onRetry, onReplaySame, onNext, onEndless, onNextQuestStep }: Props) {
   const accent = ACCENT_CLASSES[game.accent]
   const [fire, setFire] = useState(0)
-  const big = record.stars === 3 || record.isNewRecord || record.unlockedAchievements.length > 0 || record.unlockedEndless
-  const lvl = playerLevelFromXp(record.save.stats.totalXp)
+  // A badge can unlock on a failed run; it gets its own card, not confetti over a loss.
+  const big = result.completed && (record.stars === 3 || record.isNewRecord || record.unlockedAchievements.length > 0 || record.unlockedEndless)
   const cutoffs = useMemo(() => starScoreCutoffs(result.targetScore), [result.targetScore])
   const isEndless = result.mode.kind === 'endless'
+  // How far off the next star was, but only when it was close enough to be worth another go.
+  const nextCut = result.score < cutoffs.two ? cutoffs.two : result.score < cutoffs.three ? cutoffs.three : null
+  const gap =
+    !isEndless && result.completed && nextCut !== null && nextCut - result.score <= nextCut * 0.25
+      ? `${formatScore(nextCut - result.score)} points from ${nextCut === cutoffs.two ? 'two' : 'three'} stars`
+      : null
   const isDaily = result.mode.kind === 'daily'
   const isQuest = result.mode.kind === 'quest'
   const isFirstEver = record.save.stats.totalPlays === 1
@@ -61,12 +66,16 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
     : questDone
       ? 'Quest complete!'
       : !result.completed
-        ? 'So close'
+        ? result.score >= cutoffs.two * 0.6
+          ? 'So close'
+          : 'Not this time'
         : record.stars === 3
           ? 'Flawless!'
           : record.stars === 2
             ? 'Great work!'
             : 'Level complete'
+
+  const nextName = game.levels.find((l: { level: number }) => l.level === config.level + 1)?.name
 
   const shareUrl = isDaily ? `${window.location.origin}/daily/${(result.mode as { date: string }).date}` : window.location.href
 
@@ -113,18 +122,17 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
   return (
     <div className="relative">
       {fire > 0 && <Confetti fireKey={fire} />}
-      <div className="card overflow-hidden">
+      <div className={cn('card overflow-hidden', `accent-${game.accent}`)}>
         <div
           className={cn(
             'relative overflow-hidden px-6 pt-8 pb-6 sm:px-10 text-center bg-gradient-to-b',
-            result.completed ? `${accent.gradient}` : 'from-ink-600 to-ink-700',
-            'bg-[length:100%_240%]',
+            result.completed ? accent.gradient : 'from-ink-600 to-ink-700',
           )}
         >
-          <div className="absolute inset-0 bg-ink-900/55" aria-hidden="true" />
+          <div className="absolute inset-0 bg-ink-950/45" aria-hidden="true" />
           {result.completed && (
             <div
-              className="absolute left-1/2 top-1/2 size-[200vmax] -translate-x-1/2 -translate-y-1/2 opacity-[0.1] animate-spin-slow motion-reduce:animate-none"
+              className="absolute left-1/2 top-1/2 size-[150vmax] -translate-x-1/2 -translate-y-1/2 opacity-[0.1]"
               style={{ background: 'repeating-conic-gradient(from 0deg, transparent 0deg 12deg, white 12deg 16deg)' }}
               aria-hidden="true"
             />
@@ -135,35 +143,16 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
               {headline}
             </h1>
             {!isEndless && (
-              <div className="mt-4 flex items-center justify-center gap-4">
-                <div className="relative">
-                  {record.stars > 0 && (
-                    <span className="absolute inset-0 rounded-full border-2 border-amber-300/70 animate-[burst_1s_ease-out_.5s_both]" aria-hidden="true" />
-                  )}
-                  <Stars value={record.stars} size={42} animated />
-                </div>
-                {(() => {
-                  const g = gradeFor(result.targetScore ? result.score / result.targetScore : 0, result.completed)
-                  return (
-                    <span
-                      className={cn(
-                        'size-14 rounded-2xl bg-gradient-to-br text-ink-900 font-display font-black text-3xl flex items-center justify-center animate-pop',
-                        g.color,
-                      )}
-                      style={{ animationDelay: '800ms', animationFillMode: 'both', boxShadow: `0 0 28px -4px ${g.glow}` }}
-                      aria-label={`Grade ${g.letter}`}
-                    >
-                      {g.letter}
-                    </span>
-                  )
-                })()}
+              <div className="mt-5">
+                <StarRow stars={record.stars} />
               </div>
             )}
             <div className="mt-4">
               <div className="label text-white/70">Final score</div>
               <div className="font-display font-extrabold text-6xl sm:text-7xl text-white tabular-nums leading-none mt-1">
-                <CountUp value={result.score} duration={1200} delay={200} />
+                <CountUp value={result.score} duration={1200} delay={300} />
               </div>
+              {gap && <p className="mt-3 text-white/90 font-semibold">{gap}</p>}
               {record.isNewRecord ? (
                 <div
                   className="mt-3 inline-flex items-center gap-1.5 chip border-amber-400/50 bg-amber-400/20 text-amber-200 animate-pop"
@@ -172,7 +161,7 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                   <Sparkles size={13} /> New personal best
                 </div>
               ) : record.previousBest > 0 ? (
-                <div className="mt-3 text-sm text-white/70">Previous best {formatScore(record.previousBest)}</div>
+                <div className="mt-3 text-sm text-white/80">Your best is {formatScore(record.previousBest)}</div>
               ) : null}
             </div>
           </div>
@@ -192,8 +181,19 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
               </Link>
             )}
             {onNext && result.completed && (
-              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onNext}>
-                Next level <ArrowRight size={20} />
+              <button type="button" className="btn-arcade sm:col-span-2 min-h-[4.5rem] !justify-between px-5 sm:px-7 text-left" onClick={onNext}>
+                <span className="flex items-center gap-3.5 min-w-0">
+                  {record.unlockedNextLevel && (
+                    <LockOpen size={26} className="unlock-pop shrink-0" style={{ animationDelay: '1.3s', animationFillMode: 'backwards' }} />
+                  )}
+                  <span className="min-w-0">
+                    <span className="block text-xl font-extrabold leading-tight">Next level</span>
+                    <span className="block text-sm font-semibold opacity-80 truncate">
+                      {config.level + 1}. {nextName}
+                    </span>
+                  </span>
+                </span>
+                <ArrowRight size={26} className="shrink-0" />
               </button>
             )}
             {onEndless && (
@@ -214,61 +214,9 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
             </Link>
           </div>
 
-          {/* Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Stat icon={<Target size={16} />} label="Accuracy" value={formatPct(result.accuracy)} />
-            <Stat icon={<Timer size={16} />} label="Time" value={formatTime(result.timeMs)} />
-            <Stat icon={<Check size={16} className="text-emerald-400" />} label="Correct" value={String(result.correct)} />
-            <Stat icon={<X size={16} className="text-coral-400" />} label="Incorrect" value={String(result.incorrect)} />
-          </div>
-
-          {/* Target ring */}
-          {!isEndless && (
-            <div className="glass rounded-2xl p-4 flex items-center gap-5">
-              <ScoreRing score={result.score} two={cutoffs.two} three={cutoffs.three} />
-              <div className="flex-1 min-w-0">
-                <div className="label">Star targets</div>
-                <ul className="mt-2 space-y-1.5 text-sm">
-                  {[
-                    ['★', 'Complete the level', result.completed],
-                    ['★★', formatScore(cutoffs.two), result.completed && result.score >= cutoffs.two],
-                    ['★★★', formatScore(cutoffs.three), result.completed && result.score >= cutoffs.three],
-                  ].map(([k, v, ok]) => (
-                    <li
-                      key={String(k)}
-                      className={cn('flex items-center justify-between rounded-lg px-2.5 py-1', ok ? 'bg-amber-400/10 text-amber-200' : 'text-ink-300')}
-                    >
-                      <span className="font-semibold tracking-wider">{k as string}</span>
-                      <span className="tabular-nums">{v as string}</span>
-                    </li>
-                  ))}
-                </ul>
-                {!result.completed && <div className="text-xs text-coral-300 mt-2">Finish all rounds to earn stars.</div>}
-              </div>
-            </div>
-          )}
-
           {/* XP */}
-          <div className={cn('rounded-2xl p-4 border', 'border-violet-400/30 bg-violet-500/10')}>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="label">XP earned</div>
-                <div className="font-display text-3xl font-extrabold text-white tabular-nums">
-                  +<CountUp value={record.xp.total} delay={600} />
-                </div>
-                <div className="text-xs text-ink-300 mt-0.5">{record.xp.note}</div>
-              </div>
-              <div className="text-right">
-                <div className="label">Player level</div>
-                <div className="font-display text-2xl font-bold text-white">
-                  {lvl.level} <span className="text-sm text-ink-300 font-sans font-medium">{lvl.title}</span>
-                </div>
-                <div className="text-xs text-ink-300 tabular-nums">
-                  {formatScore(lvl.current)} / {formatScore(lvl.needed)} XP
-                </div>
-              </div>
-            </div>
-            <ProgressBar value={lvl.progress} className="mt-3" label="Level progress" />
+          <div>
+            <XpGain totalXp={record.save.stats.totalXp} gained={record.xp.total} note={record.xp.note} />
             {(record.xp.accuracyBonus > 0 || record.xp.starBonus > 0 || record.xp.firstClearBonus > 0) && (
               <div className="flex flex-wrap gap-2 mt-3 text-xs">
                 {record.xp.base > 0 && (
@@ -369,6 +317,40 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Stats */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Stat icon={<Target size={16} />} label="Accuracy" value={formatPct(result.accuracy)} tone="text-cyan-300" />
+            <Stat icon={<Timer size={16} />} label="Time" value={formatTime(result.timeMs)} />
+            <Stat icon={<Check size={16} className="text-emerald-400" />} label="Correct" value={String(result.correct)} />
+            <Stat icon={<X size={16} className="text-coral-400" />} label="Incorrect" value={String(result.incorrect)} />
+          </div>
+
+          {/* Target ring */}
+          {!isEndless && (
+            <div className="glass rounded-2xl p-4 flex items-center gap-5">
+              <ScoreRing score={result.score} two={cutoffs.two} three={cutoffs.three} />
+              <div className="flex-1 min-w-0">
+                <div className="label">Star targets</div>
+                <ul className="mt-2 space-y-1.5 text-sm">
+                  {[
+                    ['★', 'Complete the level', result.completed],
+                    ['★★', formatScore(cutoffs.two), result.completed && result.score >= cutoffs.two],
+                    ['★★★', formatScore(cutoffs.three), result.completed && result.score >= cutoffs.three],
+                  ].map(([k, v, ok]) => (
+                    <li
+                      key={String(k)}
+                      className={cn('flex items-center justify-between rounded-lg px-2.5 py-1', ok ? 'bg-amber-400/10 text-amber-200' : 'text-ink-300')}
+                    >
+                      <span className="font-semibold tracking-wider">{k as string}</span>
+                      <span className="tabular-nums">{v as string}</span>
+                    </li>
+                  ))}
+                </ul>
+                {!result.completed && <div className="text-xs text-coral-300 mt-2">Finish all rounds to earn stars.</div>}
+              </div>
             </div>
           )}
 
@@ -474,6 +456,9 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
             </div>
           )}
 
+          <BadgesNear save={record.save} />
+          {!isQuest && !isFirstEver && <RecommendedGame save={record.save} current={game.id} />}
+
           {/* Share card: image via native share, text + link fallback, challenge code for seeded replays */}
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 grid sm:grid-cols-[1fr_auto] gap-3 items-center">
             <div className="min-w-0">
@@ -510,14 +495,6 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
       </div>
     </div>
   )
-}
-
-function gradeFor(ratio: number, completed: boolean): { letter: string; color: string; glow: string } {
-  if (!completed) return { letter: '—', color: 'from-ink-500 to-ink-600', glow: 'rgba(255,255,255,0.2)' }
-  if (ratio >= 1.15) return { letter: 'S', color: 'from-amber-300 via-coral-400 to-violet-500', glow: '#fbbf24' }
-  if (ratio >= 0.9) return { letter: 'A', color: 'from-amber-400 to-coral-500', glow: '#fbbf24' }
-  if (ratio >= 0.6) return { letter: 'B', color: 'from-cyan-400 to-blue-500', glow: '#22d3ee' }
-  return { letter: 'C', color: 'from-violet-400 to-blue-500', glow: '#a78bfa' }
 }
 
 function ScoreRing({ score, two, three }: { score: number; two: number; three: number }) {
@@ -564,13 +541,13 @@ function ScoreRing({ score, two, three }: { score: number; two: number; three: n
   )
 }
 
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Stat({ icon, label, value, tone = 'text-white' }: { icon: React.ReactNode; label: string; value: string; tone?: string }) {
   return (
     <div className="glass rounded-2xl p-3.5">
       <div className="flex items-center gap-1.5 text-xs text-ink-300">
         {icon} {label}
       </div>
-      <div className="font-display text-2xl font-bold text-white mt-1 tabular-nums">{value}</div>
+      <div className={cn('font-display text-2xl font-bold mt-1 tabular-nums', tone)}>{value}</div>
     </div>
   )
 }

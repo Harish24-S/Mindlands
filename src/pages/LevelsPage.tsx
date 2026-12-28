@@ -16,13 +16,13 @@ import { ProgressBar } from '@/components/common/ProgressBar'
 import { Stars } from '@/components/common/Stars'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { cn } from '@/lib/cn'
+import { GameScene } from '@/components/dashboard/GameScene'
 import { gameStars, highestUnlockedLevel, isEndlessUnlocked, isLevelUnlocked, levelKey } from '@/lib/progression'
-import { LEVELS_PER_GAME, TIER_COLORS, formatScore } from '@/lib/scoring'
+import { LEVELS_PER_GAME, TIER_COLORS, formatScore, TIERS } from '@/lib/scoring'
 import { useSave } from '@/lib/store'
 import { ACCENT_CLASSES, getGame } from '@/games/registry'
 import type { Tier } from '@/types'
 
-const TIERS: Tier[] = ['Beginner', 'Intermediate', 'Advanced', 'Expert']
 const TIER_EDGE: Record<Tier, string> = {
   Beginner: 'rgb(52 211 153 / 0.6)',
   Intermediate: 'rgb(34 211 238 / 0.6)',
@@ -60,12 +60,16 @@ export function LevelsPage() {
   const Icon = game.icon
 
   return (
-    <div className="grid gap-6 stagger">
-      <header className="card p-6 sm:p-8 relative overflow-hidden">
-        <div className={cn('absolute -top-24 -right-24 size-80 rounded-full blur-3xl opacity-30 bg-gradient-to-br', accent.gradient)} aria-hidden="true" />
-        <div className="relative flex flex-col md:flex-row md:items-center gap-6">
+    <div className={cn('grid gap-6 stagger', `accent-${game.accent}`)}>
+      <header
+        className={cn('scene-host relative overflow-hidden rounded-[2rem] px-6 pb-6 pt-36 sm:px-8 sm:pb-8 md:pt-8 bg-[var(--card)]', `accent-${game.accent}`)}
+      >
+        <div className="scene-header absolute inset-x-0 top-0 h-48 md:left-auto md:h-full md:w-[32rem]" aria-hidden="true">
+          <GameScene gameId={game.id} />
+        </div>
+        <div className="relative flex flex-col gap-5">
           <div className="flex items-start gap-4 flex-1">
-            <span className={cn('size-16 rounded-2xl flex items-center justify-center shrink-0 bg-gradient-to-br text-white', accent.gradient)}>
+            <span className="game-icon size-16">
               <Icon size={30} />
             </span>
             <div>
@@ -81,7 +85,7 @@ export function LevelsPage() {
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-3 md:grid-cols-1 gap-2 md:w-44 text-center md:text-right">
+          <div className="flex gap-8">
             <div>
               <div className="label">Levels</div>
               <div className="font-display text-xl font-bold text-white">
@@ -90,7 +94,7 @@ export function LevelsPage() {
             </div>
             <div>
               <div className="label">Stars</div>
-              <div className="font-display text-xl font-bold text-white flex items-center md:justify-end justify-center gap-1">
+              <div className="font-display text-xl font-bold text-white flex items-center gap-1">
                 <Star size={16} className="text-amber-400 fill-amber-400" /> {stars}/{LEVELS_PER_GAME * 3}
               </div>
             </div>
@@ -237,11 +241,7 @@ export function LevelsPage() {
                         {rec?.bestScore ? `Best ${formatScore(rec.bestScore)}` : `Target ${formatScore(lvl.targetScore)}`}
                       </div>
                     </div>
-                    {isNext && (
-                      <span className="absolute -top-2 right-3 chip border-cyan-400/50 bg-ink-800 text-cyan-200 text-[10px] animate-[ringPulse_1.8s_ease-out_infinite]">
-                        Next up
-                      </span>
-                    )}
+                    {isNext && <span className="absolute -top-2 right-3 chip border-cyan-400/50 bg-ink-800 text-cyan-200 text-xs">Next up</span>}
                     {completed && (
                       <span className="absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-300/60 to-transparent" aria-hidden="true" />
                     )}
@@ -252,10 +252,7 @@ export function LevelsPage() {
                     key={lvl.level}
                     to={`/play/${game.id}/${lvl.level}${modsQuery}`}
                     style={{ ['--edge-color' as string]: TIER_EDGE[tier] }}
-                    className={cn(
-                      'card card-hover card-edge group relative p-4',
-                      isNext && 'ring-1 ring-cyan-400/40 shadow-[0_0_30px_-10px_rgba(34,211,238,.6)]',
-                    )}
+                    className={cn('level-tile group relative p-4', isNext && 'is-next')}
                     aria-label={`Level ${lvl.level}, ${lvl.name}${completed ? `, completed with ${rec?.stars ?? 0} stars` : ', unlocked'}`}
                   >
                     {body}

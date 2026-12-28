@@ -145,6 +145,16 @@ Every game runs inside `GameShell`, which owns all transitions; the four game co
 - **Screen readers:** one announcer per session. Games call `useAnnounce()`; don't add `aria-live` to HUD elements.
 - **A new game** should use `GameLayout`, put `data-board tabIndex={-1}` on its interaction area, and use the helpers above.
 
+## Visual language & motion
+
+- **Game colours:** put `accent-cyan | violet | coral | lime` on a container; everything inside reads `--a1` (light face), `--a2`, `--a3` (button lip), `--on-a` (text on it) and `--card`.
+- **Buttons** have a solid lip and sink when pressed (`btn-primary`, `btn-secondary`, `btn-coral`, and `btn-arcade` for the current game's colour).
+- **Scenes** (`GameScene.tsx`): still at rest. They play when a `.scene-host` is hovered, focused, or first scrolls into view (`usePlayInView`).
+- **Particles** (`src/lib/fx.ts`): one shared canvas, created on first use, idle when nothing is flying, capped at 220. Call `burst(element, options)`; use it for rewards only.
+- **Combos** step up at 5 and 10, then stop growing.
+- **Motion rules:** animate transform and opacity; write per-frame values to the DOM, not React state; nothing loops except the hero islands, map fog and in-game cues. Both the system reduced-motion setting and the in-app toggle switch everything off.
+- **Badge progress** (`achievementProgress.ts`): a new countable achievement needs a counter there; the test checks it agrees with the badge's own rule.
+
 ## How the systems work
 
 - **Determinism.** Every puzzle derives from a 32-bit seed. Level play stores the seed in the URL (`?seed=`) so refresh/share reproduces the board; "Replay same puzzle" reuses it; "Retry" rolls a new one. The Daily Challenge seed is `hash("braindash-daily-v1-" + YYYY-MM-DD)`, so every player gets the same puzzle; games rotate on a strict 4-day cycle.

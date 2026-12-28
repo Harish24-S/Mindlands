@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarDays, Globe2, Home, Map as MapIcon, Menu, Settings, UserRound, Volume2, VolumeX, X } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -55,6 +55,26 @@ export function AppShell() {
     heading?.focus({ preventScroll: true })
   }, [location.pathname])
 
+  // The nav marker slides to the current section. Measured after layout, written straight to the element.
+  const navRef = useRef<HTMLElement>(null)
+  const markerRef = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const marker = markerRef.current
+      const active = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')
+      if (!marker) return
+      marker.style.opacity = active?.offsetWidth ? '1' : '0'
+      if (active?.offsetWidth) {
+        marker.style.width = `${active.offsetWidth}px`
+        marker.style.transform = `translateX(${active.offsetLeft}px)`
+      }
+    }
+    place()
+    window.addEventListener('resize', place)
+    void document.fonts?.ready.then(place)
+    return () => window.removeEventListener('resize', place)
+  }, [location.pathname])
+
   useEffect(() => {
     document.documentElement.classList.toggle('reduce-motion', save.preferences.reduceMotion)
   }, [save.preferences.reduceMotion])
@@ -95,7 +115,8 @@ export function AppShell() {
           >
             <Logo />
           </Link>
-          <nav className="hidden lg:flex items-center gap-1 ml-4" aria-label="Primary">
+          <nav ref={navRef} className="relative hidden lg:flex items-center gap-1 ml-4" aria-label="Primary">
+            <span ref={markerRef} className="nav-marker" style={{ opacity: 0 }} aria-hidden="true" />
             {NAV.map((n) => (
               <NavLink
                 key={n.to}
@@ -103,8 +124,8 @@ export function AppShell() {
                 end={n.end}
                 className={({ isActive }) =>
                   cn(
-                    'px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors flex items-center gap-2',
-                    isActive ? 'bg-white/[0.08] text-white' : 'text-ink-200 hover:text-white hover:bg-white/[0.05]',
+                    'nav-link relative px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors flex items-center gap-2',
+                    isActive ? 'text-white' : 'text-ink-200 hover:text-white',
                   )
                 }
               >

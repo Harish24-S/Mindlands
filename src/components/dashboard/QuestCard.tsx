@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Map as MapIcon, Play, Sparkles } from 'lucide-react'
+import { Check, Flame, Gift, Map as MapIcon, Play, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { todayKey } from '@/lib/dailyChallenge'
-import { questProgress, questStreak } from '@/lib/quest'
+import { QUEST_BONUS_XP, questProgress, questStreak } from '@/lib/quest'
 import { store, useSave } from '@/lib/store'
-import { ACCENT_CLASSES, GAMES } from '@/games/registry'
+import { GAMES } from '@/games/registry'
 
 /** The hero of the returning-player dashboard: today's personalised three-step quest. */
 export function QuestCard({ className }: { className?: string }) {
@@ -26,9 +26,9 @@ export function QuestCard({ className }: { className?: string }) {
       style={{ ['--edge-color' as string]: 'rgb(139 92 246 / 0.7)' }}
       aria-labelledby="quest-title"
     >
-      <div className="glow -top-40 -right-36 size-[28rem] animate-float" style={{ ['--glow-color' as string]: 'rgb(124 58 237 / 0.32)' }} aria-hidden="true" />
+      <div className="glow -top-40 -right-36 size-[28rem]" style={{ ['--glow-color' as string]: 'rgb(124 58 237 / 0.32)' }} aria-hidden="true" />
       <div
-        className="glow -bottom-44 -left-32 size-[26rem] animate-float"
+        className="glow -bottom-44 -left-32 size-[26rem]"
         style={{ animationDelay: '-3s', ['--glow-color' as string]: 'rgb(34 211 238 / 0.22)' }}
         aria-hidden="true"
       />
@@ -43,7 +43,7 @@ export function QuestCard({ className }: { className?: string }) {
             <MapIcon size={13} /> Today's Daily Quest
           </span>
           <span className={cn('chip', streak > 0 ? 'border-amber-400/40 bg-amber-400/10 text-amber-300' : 'border-white/10 bg-white/[0.04] text-ink-300')}>
-            🔥 {streak} quest streak
+            <Flame size={13} /> {streak} quest streak
           </span>
         </div>
         <h2 id="quest-title" className="font-display text-2xl sm:text-3xl font-extrabold text-white mt-3">
@@ -53,51 +53,53 @@ export function QuestCard({ className }: { className?: string }) {
           {prog.complete ? 'Tomorrow brings a fresh set based on how you played today.' : 'Built from your own history — about five minutes, new every day.'}
         </p>
 
-        <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Quest steps">
+        <ol className="mt-7 flex items-start" aria-label="Quest steps">
           {quest.steps.map((s, i) => {
             const g = GAMES[s.gameId]
-            const accent = ACCENT_CLASSES[g.accent]
             const done = Boolean(s.completedAt)
             const isNext = prog.nextStep === i + 1
             const Icon = g.icon
             return (
-              <li
-                key={i}
-                className={cn(
-                  'rounded-2xl border p-2.5 sm:p-3 flex flex-col gap-2 transition-colors',
-                  done
-                    ? 'border-emerald-400/30 bg-emerald-400/[0.07]'
-                    : isNext
-                      ? 'border-cyan-400/40 bg-cyan-400/[0.06]'
-                      : 'border-white/[0.06] bg-white/[0.02]',
-                )}
-              >
-                <div className="flex items-center justify-between">
+              <li key={i} className={cn('flex-1 min-w-0', `accent-${g.accent}`)} aria-current={isNext ? 'step' : undefined}>
+                <div className="flex items-center">
                   <span
                     className={cn(
-                      'size-8 rounded-lg flex items-center justify-center text-white bg-gradient-to-br',
-                      done ? 'from-emerald-400 to-cyan-500' : accent.gradient,
-                      !done && !isNext && 'opacity-50',
+                      'trail-node size-14 sm:size-16 shrink-0',
+                      done ? 'bg-emerald-400 text-ink-900' : 'game-icon',
+                      isNext && 'is-next',
+                      !done && !isNext && 'opacity-60',
                     )}
                   >
-                    {done ? <Check size={16} strokeWidth={3} /> : <Icon size={16} />}
+                    {done ? <Check size={28} strokeWidth={3.5} /> : <Icon size={28} />}
                   </span>
-                  <span className="text-[10px] font-bold text-ink-400">Lv {s.level}</span>
+                  <span className="trail-link mx-2.5 sm:mx-3" style={{ ['--done' as string]: done ? 1 : 0 }} aria-hidden="true" />
                 </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-semibold text-white truncate">{g.name}</div>
-                  <div className="text-[10px] sm:text-[11px] text-ink-400 truncate" title={s.reason}>
-                    {s.reason}
-                  </div>
+                <div className="mt-2.5 pr-3">
+                  <div className="font-display font-bold text-white text-sm sm:text-base leading-tight">{g.name}</div>
+                  <div className="text-xs sm:text-sm text-ink-200 mt-0.5">{done ? 'Done' : `Level ${s.level}`}</div>
                 </div>
               </li>
             )
           })}
+          <li className="shrink-0 text-center">
+            <span
+              className={cn(
+                'trail-node size-14 sm:size-16 mx-auto',
+                prog.complete
+                  ? 'bg-amber-400 text-ink-900 shadow-[0_3px_0_0_#a16207]'
+                  : 'bg-white/[0.07] text-amber-300 border-2 border-dashed border-amber-300/50',
+              )}
+            >
+              <Gift size={28} />
+            </span>
+            <div className="mt-2.5 font-display font-bold text-amber-300 text-sm sm:text-base leading-tight">+{QUEST_BONUS_XP} XP</div>
+            <div className="text-xs sm:text-sm text-ink-200 mt-0.5">{prog.complete ? 'Collected' : 'Bonus'}</div>
+          </li>
         </ol>
 
         <div className="mt-5 flex items-center gap-3 flex-wrap">
           {next && !prog.complete ? (
-            <Link to={`/play/${next.gameId}/quest?date=${today}&step=${prog.nextStep}`} className="btn-primary min-h-13 px-6 text-base">
+            <Link to={`/play/${next.gameId}/quest?date=${today}&step=${prog.nextStep}`} className="btn-primary min-h-13 px-7 text-lg">
               <Play size={18} className="fill-white" /> {prog.done === 0 ? 'Start quest' : 'Continue quest'}
             </Link>
           ) : (

@@ -65,20 +65,31 @@ export function WorldMap({ world, suggested, href }: Props) {
           <pattern id={`${gid}-dots`} width="22" height="22" patternUnits="userSpaceOnUse">
             <circle cx="1.5" cy="1.5" r="1.2" fill="white" opacity="0.08" />
           </pattern>
+          <linearGradient id={`${gid}-edge`}>
+            <stop offset="0" stopColor="#000" />
+            <stop offset="0.16" stopColor="#fff" />
+            <stop offset="0.84" stopColor="#fff" />
+            <stop offset="1" stopColor="#000" />
+          </linearGradient>
+          <mask id={`${gid}-fade`} maskUnits="userSpaceOnUse" x="0" y="0" width={VW} height={VH}>
+            <rect width={VW} height={VH} fill={`url(#${gid}-edge)`} />
+          </mask>
         </defs>
 
-        {/* Terrain: layered blobs per location */}
-        {world.locations.map((l, i) => {
-          const cy = nodeY(i * 3 + 1)
-          const locked = l.state === 'locked'
-          return (
-            <g key={l.def.index} opacity={locked ? 0.35 : 1}>
-              <ellipse cx={VW / 2 + (i % 2 ? 60 : -60)} cy={cy} rx={230} ry={150} fill={i % 2 ? h2 : h1} opacity="0.13" filter={`url(#${gid}-blur)`} />
-              <ellipse cx={VW / 2 + (i % 2 ? -90 : 90)} cy={cy + 40} rx={150} ry={90} fill={i % 2 ? h1 : h2} opacity="0.12" filter={`url(#${gid}-blur)`} />
-            </g>
-          )
-        })}
-        <rect width={VW} height={VH} fill={`url(#${gid}-dots)`} />
+        {/* Terrain: layered blobs per location, faded at the sides so the map has no hard edge */}
+        <g mask={`url(#${gid}-fade)`}>
+          {world.locations.map((l, i) => {
+            const cy = nodeY(i * 3 + 1)
+            const locked = l.state === 'locked'
+            return (
+              <g key={l.def.index} opacity={locked ? 0.35 : 1}>
+                <ellipse cx={VW / 2 + (i % 2 ? 60 : -60)} cy={cy} rx={230} ry={150} fill={i % 2 ? h2 : h1} opacity="0.13" filter={`url(#${gid}-blur)`} />
+                <ellipse cx={VW / 2 + (i % 2 ? -90 : 90)} cy={cy + 40} rx={150} ry={90} fill={i % 2 ? h1 : h2} opacity="0.12" filter={`url(#${gid}-blur)`} />
+              </g>
+            )
+          })}
+          <rect width={VW} height={VH} fill={`url(#${gid}-dots)`} />
+        </g>
 
         {/* Trail (dim) + lit portion up to the frontier */}
         <path d={d} fill="none" stroke="white" strokeOpacity="0.08" strokeWidth="18" strokeLinecap="round" />
@@ -199,9 +210,7 @@ export function WorldMap({ world, suggested, href }: Props) {
                     {node}
                     {isNext && (
                       <span className="absolute left-1/2 -translate-x-1/2 top-[calc(100%+18px)]">
-                        <span className="block whitespace-nowrap chip bg-white text-ink-900 border-transparent text-[10px] font-extrabold animate-[floatUp_1.6s_ease-in-out_infinite]">
-                          UP NEXT
-                        </span>
+                        <span className="block whitespace-nowrap chip bg-white text-ink-900 border-transparent text-[10px] font-extrabold">UP NEXT</span>
                       </span>
                     )}
                   </Link>

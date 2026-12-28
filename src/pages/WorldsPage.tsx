@@ -1,6 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, BookOpen, CloudFog, Compass, ListOrdered, Lock, MapPin, Sparkles, Star, Trophy } from 'lucide-react'
-import { GameArt } from '@/components/dashboard/GameArt'
+import { GameScene } from '@/components/dashboard/GameScene'
 import { ProgressBar } from '@/components/common/ProgressBar'
 import { WorldMap } from '@/components/worlds/WorldMap'
 import { AchievementBadge } from '@/components/progression/AchievementBadge'
@@ -11,7 +11,7 @@ import { MODIFIERS, MODIFIER_IDS, completedLevelsTotal } from '@/lib/modifiers'
 import { useSave } from '@/lib/store'
 import { LEVELS_PER_GAME, formatScore } from '@/lib/scoring'
 import { WORLD_LIST, WORLDS, allWorlds, locationsOpened, nextWorldUnlock, suggestedLevel, worldProgress } from '@/lib/worlds'
-import { ACCENT_CLASSES, getGame } from '@/games/registry'
+import { ACCENT_CLASSES, GAMES, getGame } from '@/games/registry'
 import type { GameId } from '@/types'
 
 const WORLD_ACHIEVEMENT: Record<GameId, string> = {
@@ -59,20 +59,12 @@ export function WorldsOverviewPage() {
           const next = suggestedLevel(save, w.def.id)
           const opened = w.locations.filter((l) => l.state !== 'locked').length
           return (
-            <Link
-              key={w.def.id}
-              to={`/worlds/${w.def.id}`}
-              className="card card-edge group relative overflow-hidden p-5 sm:p-6 block hover:-translate-y-0.5 transition-transform sheen"
-            >
-              <div
-                className="absolute -top-16 -right-10 size-56 rounded-full blur-3xl opacity-25 group-hover:opacity-40 transition-opacity"
-                style={{ background: `linear-gradient(135deg, ${w.def.hues[0]}, ${w.def.hues[1]})` }}
-                aria-hidden="true"
-              />
-              <div className="absolute right-3 top-3 opacity-70 group-hover:opacity-100 transition-opacity">
-                <GameArt gameId={w.def.id} size={88} />
+            <Link key={w.def.id} to={`/worlds/${w.def.id}`} className={cn('game-card scene-host group', `accent-${GAMES[w.def.id].accent}`)}>
+              <div className="relative h-36 sm:h-44 overflow-hidden rounded-t-[inherit]">
+                <GameScene gameId={w.def.id} className="game-card-scene" />
+                <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[var(--card)] to-transparent" aria-hidden="true" />
               </div>
-              <div className="relative">
+              <div className="relative px-5 pb-5 sm:px-6 sm:pb-6 -mt-3">
                 <p className="label">{w.def.subtitle}</p>
                 <h2 className="font-display font-extrabold text-2xl mt-1">{w.def.name}</h2>
                 <p className="text-sm text-ink-200 mt-1 max-w-[32ch]">{w.def.tagline}</p>
@@ -205,17 +197,14 @@ export function WorldPage() {
         </div>
       </div>
 
-      <header className="card relative overflow-hidden p-6 sm:p-8">
-        <div
-          className="absolute -top-24 -right-24 size-80 rounded-full blur-3xl opacity-30"
-          style={{ background: `linear-gradient(135deg, ${w.def.hues[0]}, ${w.def.hues[1]})` }}
-          aria-hidden="true"
-        />
-        <div className="relative flex flex-col md:flex-row md:items-end md:justify-between gap-5">
+      <header
+        className={cn('scene-host relative overflow-hidden rounded-[2rem] px-6 pb-6 pt-40 sm:px-8 sm:pb-8 md:pt-8 bg-[var(--card)]', `accent-${game.accent}`)}
+      >
+        <div className="scene-header absolute inset-x-0 top-0 h-48 md:left-auto md:h-full md:w-[32rem]" aria-hidden="true">
+          <GameScene gameId={game.id} />
+        </div>
+        <div className="relative flex flex-col items-stretch sm:items-start gap-5">
           <div className="flex items-start gap-4">
-            <div className="hidden sm:block shrink-0">
-              <GameArt gameId={game.id} size={96} />
-            </div>
             <div>
               <p className="label">{w.def.subtitle}</p>
               <h1 className="font-display font-extrabold text-3xl sm:text-4xl mt-1">{w.def.name}</h1>

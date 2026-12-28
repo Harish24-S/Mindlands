@@ -6,6 +6,7 @@ import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
 import { playSound } from '@/lib/audio'
+import { burstTile } from '@/lib/fx'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
 import { answerFromKey, createInputGuard, MIN_REACTION_MS } from '@/lib/stage'
@@ -96,6 +97,7 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
           return n
         })
         bump(pts)
+        burstTile(idx!, combo + 1)
         playSound('correct')
       } else {
         setIncorrect((c) => c + 1)

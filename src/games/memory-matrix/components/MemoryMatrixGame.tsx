@@ -5,6 +5,7 @@ import { GameLayout, boardWidth } from '@/components/games/GameLayout'
 import { useAnnounce } from '@/components/games/session'
 import { useGameClock } from '@/hooks/useGameClock'
 import { playSound } from '@/lib/audio'
+import { burstTile } from '@/lib/fx'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
 import { createInputGuard, gridMove } from '@/lib/stage'
@@ -156,6 +157,7 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
     if (ok) {
       if (isPattern) setTapped((t) => new Set(t).add(id))
       playSound('correct')
+      burstTile(id, combo)
       setLastTap({ id, ok: true, key: Date.now() })
       setCorrect((c) => c + 1)
       const nextStep = step + 1

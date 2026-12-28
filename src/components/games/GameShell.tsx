@@ -6,6 +6,7 @@ import { useGameClock } from '@/hooks/useGameClock'
 import { focusQuietly, useGameStage } from '@/hooks/useGameStage'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
+import { burst, GOLD } from '@/lib/fx'
 import { playSound } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import { getDailyChallenge } from '@/lib/dailyChallenge'
@@ -221,6 +222,17 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
       align(reduce ? 'instant' : 'smooth')
     }
   }, [cdNumber, phase, ready, align, announce, reduce])
+
+  // The stamp lands with a burst that grows with the tier, so an Expert clear feels bigger than a Beginner one.
+  useEffect(() => {
+    if (phase !== 'complete' || !outcome?.result.completed) return
+    const t = window.setTimeout(() => {
+      const stamp = stageRef.current?.querySelector('.stamp')
+      burst(stamp, { colors: GOLD, count: 18 + config.level * 3, power: 7 + config.level * 0.35, shape: config.level >= 7 ? 'star' : 'spark', size: 8 })
+    }, 330)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, outcome])
 
   // Every screen change: put the page where the new screen belongs and give it keyboard focus.
   // A layout effect, so both happen before the new screen is painted — nothing visibly jumps.
@@ -492,7 +504,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
     <AnnounceContext.Provider value={announce}>
       <div
         ref={sessionRef}
-        className="game-session max-w-2xl mx-auto"
+        className={cn('game-session max-w-2xl mx-auto', `accent-${game.accent}`)}
         onKeyDownCapture={onKeyDownCapture}
         onPointerDownCapture={() => sessionRef.current?.removeAttribute('data-keys')}
       >
