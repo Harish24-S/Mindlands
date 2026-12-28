@@ -184,7 +184,7 @@ export function WorldPage() {
   return (
     <div className="grid gap-6 stagger">
       <div className="flex items-center justify-between gap-3">
-        <Link to="/worlds" className="btn-ghost text-sm -ml-2">
+        <Link data-sound="back" to="/worlds" className="btn-ghost text-sm -ml-2">
           <ArrowLeft size={16} /> All worlds
         </Link>
         <div className="flex gap-2">

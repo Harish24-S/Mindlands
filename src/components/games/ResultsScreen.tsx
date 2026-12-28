@@ -5,7 +5,7 @@ import { Confetti } from '@/components/common/Confetti'
 import { CountUp } from '@/components/common/CountUp'
 import { AchievementBadge } from '@/components/progression/AchievementBadge'
 import { ACHIEVEMENT_MAP } from '@/lib/achievements'
-import { playSound } from '@/lib/audio'
+import { clearRewards, queueRewards, type SoundName } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import type { RecordOutcome } from '@/lib/progression'
 import { formatPct, formatScore, formatTime, starScoreCutoffs } from '@/lib/scoring'
@@ -54,12 +54,25 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
   const questDone = Boolean(record.quest?.completedQuest)
 
   useEffect(() => {
-    playSound(result.completed ? 'complete' : 'wrong')
     if (big) {
       const t = window.setTimeout(() => setFire((f) => f + 1), 350)
       return () => clearTimeout(t)
     }
   }, [big, result.completed])
+
+  // Rewards in rising order of importance, after the stars have landed. At most three, so it stays a flourish.
+  useEffect(() => {
+    const earned: SoundName[] = []
+    if (record.xp.total > 0 && result.completed) earned.push('xp')
+    if (record.unlockedNextLevel || record.unlockedEndless) earned.push('unlock')
+    if (record.isNewRecord && record.previousBest > 0) earned.push('best')
+    if (record.unlockedAchievements.length) earned.push('achievement')
+    if (record.leveledUpTo) earned.push('levelUp')
+    if (questDone) earned.push('quest')
+    queueRewards(earned.slice(-3), isEndless ? 500 : 700 + record.stars * 300)
+    return clearRewards
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const headline = isEndless
     ? `${record.save.stats.perGame[game.id].bestEndlessStage > 0 ? 'Run over' : 'Run over'} — ${result.extras?.stagesCleared ?? 0} stage${(result.extras?.stagesCleared ?? 0) === 1 ? '' : 's'} cleared`

@@ -5,7 +5,8 @@ import { GameLayout, onArrow } from '@/components/games/GameLayout'
 import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
-import { playSound } from '@/lib/audio'
+import { useTimerWarning } from '@/hooks/useTimerWarning'
+import { playHit, playSound } from '@/lib/audio'
 import { burstTile } from '@/lib/fx'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
@@ -74,6 +75,7 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
   const timed = config.timePerQuestion > 0
   const qMs = config.timePerQuestion * 1000
   const timeLeft = timed && phase === 'question' ? Math.max(0, qMs - (elapsed - phaseStart)) : qMs
+  useTimerWarning(timed && phase === 'question' && qMs >= 6000, timeLeft)
   const answerIdx = useMemo(() => puzzle.options.findIndex((o) => itemKey(o) === itemKey(puzzle.answer)), [puzzle])
 
   const bump = useCallback((v: number) => setDelta({ value: v, key: Date.now() + Math.random() }), [])
@@ -98,7 +100,7 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
         })
         bump(pts)
         burstTile(idx!, combo + 1)
-        playSound('correct')
+        playHit('pattern-pulse', combo + 1)
       } else {
         setIncorrect((c) => c + 1)
         setCombo(0)

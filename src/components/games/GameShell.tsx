@@ -7,7 +7,8 @@ import { focusQuietly, useGameStage } from '@/hooks/useGameStage'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { burst, GOLD } from '@/lib/fx'
-import { playSound } from '@/lib/audio'
+import { clearRewards, playSound, setInPlay } from '@/lib/audio'
+import { SoundQuickControls } from '@/components/settings/SoundSettings'
 import { cn } from '@/lib/cn'
 import { getDailyChallenge } from '@/lib/dailyChallenge'
 import { applyLadder, describeTune } from '@/lib/difficulty'
@@ -215,13 +216,23 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   useEffect(() => {
     if (phase !== 'countdown' || !ready || cdNumber === lastTick.current) return
     lastTick.current = cdNumber
-    playSound(cdNumber === 0 ? 'start' : 'tick')
+    playSound(cdNumber === 0 ? 'start' : 'count')
     if (cdNumber === 0) {
       announce('Go!', 'assertive')
       // Someone who scrolled during the countdown is brought back before the clock starts.
       align(reduce ? 'instant' : 'smooth')
     }
   }, [cdNumber, phase, ready, align, announce, reduce])
+
+  // Ambient sound steps back while a game is on; leaving or restarting drops rewards still waiting to play.
+  useEffect(() => {
+    setInPlay(phase === 'countdown' || phase === 'play')
+    if (phase !== 'results') clearRewards()
+    return () => setInPlay(false)
+  }, [phase])
+  useEffect(() => {
+    if (phase === 'complete' && outcome) playSound(outcome.result.completed ? 'levelClear' : 'gameOver')
+  }, [phase, outcome])
 
   // The stamp lands with a burst that grows with the tier, so an Expert clear feels bigger than a Beginner one.
   useEffect(() => {
@@ -353,7 +364,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
         setAccum(acc)
         setLastStage({ score: partial.score, ok })
         if (ok) {
-          playSound('complete')
+          playSound('levelClear')
           setPhase('stageClear')
         } else {
           finalizeEndless(acc)
@@ -512,7 +523,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
         <div ref={assertiveRef} className="sr-only" role="alert" aria-live="assertive" />
         {/* Top bar */}
         <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
-          <Link to={backHref} className="btn-ghost -ml-3 px-3" aria-label="Exit to level select">
+          <Link data-sound="back" to={backHref} className="btn-ghost -ml-3 px-3" aria-label="Exit to level select">
             <ArrowLeft size={18} /> <span className="hidden sm:inline">Exit</span>
           </Link>
           <div className="flex items-center gap-2 min-w-0">
@@ -756,10 +767,11 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
             <button type="button" className="btn-secondary" onClick={() => restart(mode.kind !== 'daily')}>
               <RotateCcw size={18} /> Restart
             </button>
-            <Link to={backHref} className="btn-ghost">
+            <Link to={backHref} data-sound="back" className="btn-ghost">
               <X size={18} /> Quit to {mode.kind === 'daily' ? 'daily challenge' : 'level select'}
             </Link>
           </div>
+          <SoundQuickControls />
         </Modal>
       </div>
     </AnnounceContext.Provider>
@@ -829,10 +841,7 @@ function CountdownRing({ number, progress }: { number: number | null; progress: 
 function celebrate(record: RecordOutcome) {
   if (record.leveledUpTo) {
     toast.levelUp(record.leveledUpTo, titleForPlayerLevel(record.leveledUpTo))
-    playSound('levelup')
   }
-  // Achievements are listed on the results screen itself; just play the sound.
-  if (record.unlockedAchievements.length) window.setTimeout(() => playSound('unlock'), 700)
 }
 
 function IntroScreen({

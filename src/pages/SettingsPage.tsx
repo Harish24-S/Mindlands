@@ -1,45 +1,12 @@
 import { useRef, useState } from 'react'
-import { AlertTriangle, BookOpen, Download, Keyboard, Sparkles, Trash2, Upload, Volume2 } from 'lucide-react'
+import { AlertTriangle, BookOpen, Download, Keyboard, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Modal } from '@/components/common/Modal'
+import { SoundSettings } from '@/components/settings/SoundSettings'
+import { Toggle } from '@/components/settings/Toggle'
 import { usePageMeta } from '@/hooks/usePageMeta'
-import { cn } from '@/lib/cn'
 import { exportSaveJson, parseImportJson } from '@/lib/storage'
 import { store, storageInfo, useSave } from '@/lib/store'
 import { toast } from '@/components/progression/Toasts'
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-  description,
-  icon,
-}: {
-  checked: boolean
-  onChange: (v: boolean) => void
-  label: string
-  description: string
-  icon: React.ReactNode
-}) {
-  return (
-    <label className="flex items-center gap-4 rounded-2xl bg-white/[0.03] border border-white/[0.06] px-4 py-3.5 cursor-pointer">
-      <span className="size-10 rounded-xl bg-white/[0.06] flex items-center justify-center text-ink-200 shrink-0">{icon}</span>
-      <span className="flex-1 min-w-0">
-        <span className="block font-display font-semibold text-white">{label}</span>
-        <span className="block text-sm text-ink-300">{description}</span>
-      </span>
-      <span className="relative inline-flex shrink-0">
-        <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        <span className="w-12 h-7 rounded-full bg-white/10 peer-checked:bg-gradient-to-r peer-checked:from-violet-500 peer-checked:to-cyan-500 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-400" />
-        <span
-          className={cn(
-            'absolute top-1 left-1 size-5 rounded-full bg-white shadow transition-transform duration-300 ease-[var(--ease-spring)] [label:active_&]:scale-x-125',
-            checked ? 'translate-x-5 origin-right' : 'origin-left',
-          )}
-        />
-      </span>
-    </label>
-  )
-}
 
 export function SettingsPage() {
   usePageMeta({ title: 'Settings', description: 'Sound, motion, and data settings for Mindlands.', path: '/settings', noIndex: true })
@@ -79,15 +46,10 @@ export function SettingsPage() {
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Preferences & data</h1>
       </header>
 
+      <SoundSettings />
+
       <section className="grid gap-2.5">
         <h2 className="label">Experience</h2>
-        <Toggle
-          checked={save.preferences.sound}
-          onChange={(v) => store.setPreferences({ sound: v })}
-          label="Sound effects"
-          description="Short synthesised blips for taps, hits and unlocks. Off by default."
-          icon={<Volume2 size={18} />}
-        />
         <Toggle
           checked={save.preferences.reduceMotion}
           onChange={(v) => store.setPreferences({ reduceMotion: v })}

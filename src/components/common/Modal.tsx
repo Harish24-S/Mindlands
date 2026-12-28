@@ -88,7 +88,7 @@ export function Modal({ open, onClose, title, children, className, hideClose, ma
         className={cn('relative glass-strong rounded-3xl w-full max-w-md max-h-full overflow-y-auto p-6 sm:p-8 animate-pop outline-none', className)}
       >
         {!hideClose && onClose && (
-          <button type="button" className="btn-icon absolute top-3 right-3" onClick={onClose} aria-label="Close">
+          <button type="button" data-sound="back" className="btn-icon absolute top-3 right-3" onClick={onClose} aria-label="Close">
             <X size={20} />
           </button>
         )}

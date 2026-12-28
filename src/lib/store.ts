@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { GameResult, Preferences, SaveData } from '@/types'
-import { setSoundEnabled } from './audio'
+import { configureAudio, playSound, unlockAudio } from './audio'
 import { recordResult, type RecordOutcome } from './progression'
 import { buildQuest } from './quest'
 import type { GameId, PlayerProfile } from '@/types'
@@ -15,7 +15,7 @@ import { clearSave, createEmptySave, loadSave, persistSave, sanitizeSave, STORAG
 const loaded = loadSave()
 let state: SaveData = loaded.data
 export const storageInfo = { available: loaded.available, recovered: loaded.recovered }
-setSoundEnabled(state.preferences.sound)
+configureAudio(state.preferences)
 
 const listeners = new Set<() => void>()
 let persistTimer: number | null = null
@@ -82,7 +82,9 @@ export const store = {
   },
   setPreferences(patch: Partial<Preferences>) {
     const preferences = { ...state.preferences, ...patch }
-    if (patch.sound !== undefined) setSoundEnabled(patch.sound)
+    configureAudio(preferences)
+    // Turning sound on is itself a tap, so audio may start here. The chirp confirms it worked.
+    if (patch.sound) void unlockAudio().then(() => playSound('toggleOn'))
     setState({ ...state, preferences, updatedAt: new Date().toISOString() })
   },
   reset() {
@@ -92,7 +94,7 @@ export const store = {
     setState(fresh)
   },
   replace(data: SaveData) {
-    setSoundEnabled(data.preferences.sound)
+    configureAudio(data.preferences)
     setState(data)
   },
   flush() {
@@ -117,7 +119,7 @@ if (typeof window !== 'undefined') {
     try {
       state = sanitizeSave(JSON.parse(e.newValue))
       dirty = false
-      setSoundEnabled(state.preferences.sound)
+      configureAudio(state.preferences)
       emit()
     } catch {
       /* ignore malformed writes from elsewhere */

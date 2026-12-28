@@ -5,7 +5,8 @@ import { GameLayout, boardWidth } from '@/components/games/GameLayout'
 import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
-import { playSound } from '@/lib/audio'
+import { useTimerWarning } from '@/hooks/useTimerWarning'
+import { playHit, playSound } from '@/lib/audio'
 import { burstTile } from '@/lib/fx'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
@@ -61,6 +62,7 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
   const roundMs = effective.roundTime * 1000
   const timeLeft = phase === 'play' ? Math.max(0, roundMs - (elapsed - phaseStart)) : roundMs
   const timeFraction = timeLeft / roundMs
+  useTimerWarning(phase === 'play', timeLeft)
 
   const bump = useCallback((value: number) => {
     setDelta({ value, key: Date.now() + Math.random() })
@@ -91,7 +93,7 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       setPhase('play')
       setPhaseStart(now())
       lastTapAt.current = now()
-      playSound('start')
+      if (roundIndex > 0) playSound('count')
     } else if (phase === 'roundEnd' && elapsed - phaseStart >= ROUND_END_MS) {
       if (roundIndex + 1 >= rounds.length) {
         setPhase('done')
@@ -123,7 +125,7 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
         playSound('wrong')
       } else {
         announce(`Round clear. Plus ${bonus} time bonus.`)
-        playSound('correct')
+        playSound('roundClear')
       }
       setRoundResult({ bonus, complete })
       setPhase('roundEnd')
@@ -179,10 +181,13 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       setCorrect((c) => c + 1)
       bump(pts)
       burstTile(id, combo + 1)
-      playSound('correct')
-      if (round.mode === 'shift' && !shifted && nextFound.size >= round.shiftAfter) {
+      // One sound per tap: a new target or a cleared round replaces the ordinary hit.
+      const targetChanges = round.mode === 'shift' && !shifted && nextFound.size >= round.shiftAfter
+      if (targetChanges) {
         setShifted(true)
-        playSound('switch')
+        playSound('newTarget')
+      } else if (nextFound.size < round.targetCount) {
+        playHit('focus-finder', combo + 1)
       }
       if (nextFound.size >= round.targetCount) endRound(true, nextFound.size)
       else if (round.mode !== 'shift' || nextFound.size !== round.shiftAfter) announce(`Found. ${nextFound.size} of ${round.targetCount}.`)

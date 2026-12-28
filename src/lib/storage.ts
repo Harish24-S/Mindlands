@@ -12,11 +12,18 @@ export const HISTORY_LIMIT = 400
 
 export const DEFAULT_PREFERENCES: Preferences = {
   sound: false,
+  volume: 0.7,
+  effects: true,
+  effectsVolume: 0.8,
+  ambient: false,
+  ambientVolume: 0.4,
   reduceMotion: false,
   theme: 'dark',
   showKeyboardHints: true,
   skipSeenIntros: true,
 }
+
+const level = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback)
 
 const ADJECTIVES = ['Swift', 'Calm', 'Bright', 'Bold', 'Keen', 'Quick', 'Steady', 'Sharp', 'Lucid', 'Nimble', 'Vivid', 'Clever']
 const ANIMALS = ['Falcon', 'Otter', 'Lynx', 'Heron', 'Fox', 'Panda', 'Owl', 'Dolphin', 'Ibex', 'Raven', 'Tiger', 'Koala']
@@ -214,6 +221,11 @@ export function sanitizeSave(input: unknown): SaveData {
     const p = d.preferences
     out.preferences = {
       sound: typeof p.sound === 'boolean' ? p.sound : DEFAULT_PREFERENCES.sound,
+      volume: level(p.volume, DEFAULT_PREFERENCES.volume),
+      effects: typeof p.effects === 'boolean' ? p.effects : DEFAULT_PREFERENCES.effects,
+      effectsVolume: level(p.effectsVolume, DEFAULT_PREFERENCES.effectsVolume),
+      ambient: typeof p.ambient === 'boolean' ? p.ambient : DEFAULT_PREFERENCES.ambient,
+      ambientVolume: level(p.ambientVolume, DEFAULT_PREFERENCES.ambientVolume),
       reduceMotion: typeof p.reduceMotion === 'boolean' ? p.reduceMotion : DEFAULT_PREFERENCES.reduceMotion,
       theme: 'dark',
       showKeyboardHints: typeof p.showKeyboardHints === 'boolean' ? p.showKeyboardHints : true,

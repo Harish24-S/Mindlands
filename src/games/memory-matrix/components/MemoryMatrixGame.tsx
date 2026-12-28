@@ -97,8 +97,9 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
   }, [phase, elapsed, phaseStart, stepMs, round.length, config.showMs, isPattern])
 
   useEffect(() => {
-    if (litIndex >= 0) playSound('tick')
-  }, [litIndex])
+    // Rises with the order, never the position. Silent when decoys are flickering: a tone would give the real tiles away.
+    if (litIndex >= 0 && !config.noise) playSound('playback', { step: litIndex })
+  }, [litIndex, config.noise])
 
   useEffect(() => {
     const dt = elapsed - phaseStart
@@ -156,7 +157,7 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
     const ok = isPattern ? round.expected.includes(id) : id === expected
     if (ok) {
       if (isPattern) setTapped((t) => new Set(t).add(id))
-      playSound('correct')
+      if (step + 1 < round.length) playSound('correct', { game: 'memory-matrix', step })
       burstTile(id, combo)
       setLastTap({ id, ok: true, key: Date.now() })
       setCorrect((c) => c + 1)
@@ -177,7 +178,7 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
         setRoundOutcome({ ok: true, points: pts })
         setPhase('roundEnd')
         setPhaseStart(now())
-        playSound('complete')
+        playSound('roundClear')
       } else {
         setStep(nextStep)
       }

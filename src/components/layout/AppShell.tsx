@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarDays, Globe2, Home, Map as MapIcon, Menu, Settings, UserRound, Volume2, VolumeX, X } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { cn } from '@/lib/cn'
-import { playSound } from '@/lib/audio'
+import { clearRewards } from '@/lib/audio'
 import { effectiveStreak } from '@/lib/progression'
 import { playerLevelFromXp } from '@/lib/scoring'
 import { store, storageInfo, useSave } from '@/lib/store'
@@ -45,6 +45,7 @@ export function AppShell() {
   const firstPath = useRef(location.pathname)
   useEffect(() => {
     setOpen(false)
+    clearRewards()
     if (firstPath.current === location.pathname) return
     firstPath.current = ''
     const main = document.getElementById('main')
@@ -87,9 +88,7 @@ export function AppShell() {
   }, [])
 
   const toggleSound = () => {
-    const next = !save.preferences.sound
-    store.setPreferences({ sound: next })
-    if (next) setTimeout(() => playSound('tap'), 30)
+    store.setPreferences({ sound: !save.preferences.sound })
   }
 
   return (
@@ -150,6 +149,7 @@ export function AppShell() {
             <button
               type="button"
               className="btn-icon"
+              data-sound="none"
               onClick={toggleSound}
               aria-pressed={save.preferences.sound}
               aria-label={save.preferences.sound ? 'Mute sound' : 'Unmute sound'}

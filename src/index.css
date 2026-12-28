@@ -790,3 +790,19 @@ h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
   .daily-scene { inset: 0 0 0 auto; height: auto; width: 34rem; mask-image: linear-gradient(to right, transparent, #000 45%); }
   .daily-body { padding-top: 3rem; }
 }
+
+/* Volume sliders */
+.volume-slider {
+  appearance: none;
+  height: 2.75rem; /* full touch target; the visible track is drawn inside it */
+  background: transparent;
+  cursor: pointer;
+  --track: linear-gradient(90deg, var(--color-violet-400) var(--fill), rgb(255 255 255 / 0.12) var(--fill));
+}
+.volume-slider:disabled { cursor: not-allowed; }
+.volume-slider::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--track); }
+.volume-slider::-moz-range-track { height: 8px; border-radius: 4px; background: var(--track); }
+.volume-slider::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 9px; background: #fff; box-shadow: 0 3px 0 0 #6d5bc7; transition: transform .15s ease-out; }
+.volume-slider::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 9px; background: #fff; box-shadow: 0 3px 0 0 #6d5bc7; }
+.volume-slider:active::-webkit-slider-thumb { transform: scale(1.12); }
+.volume-slider:focus-visible { outline: 2px solid var(--color-cyan-400); outline-offset: 2px; border-radius: 0.75rem; }

@@ -80,11 +80,22 @@ src/
     dailyChallenge.ts date → deterministic game/level/seed
     storage.ts     versioned schema, sanitise/migrate, corruption recovery, export/import
     store.ts       tiny external store + React hooks, debounced localStorage persistence
-    audio.ts       Web Audio procedural sounds (off by default)
+    audio/         sound engine: sounds.ts (library as data) · engine.ts · ambient.ts · ui.ts · hit.ts
   pages/           Home, Library, Levels, Play, Daily, Progress, Settings, info/*
   hooks/           useGameClock (pausable rAF clock), usePageMeta (SEO), useShare, useReducedMotion
 public/            robots.txt, sitemap.xml, ads.txt, _redirects, favicon.svg, og-image.svg
 ```
+
+## Sound (`src/lib/audio/`)
+
+Every sound is synthesised in the browser with the Web Audio API: no audio files, libraries, services or network requests. Sound is **off by default** and the games never depend on it.
+
+- **`sounds.ts`** — the library as plain data. To add a sound, add an entry of notes (pitch, start, length, level) and call `playSound('name')`. Everything uses one C major pentatonic scale so overlapping sounds stay in tune.
+- **`engine.ts`** — one lazily created `AudioContext`, unlocked by a tap or key press. Handles volumes, cooldowns, a five-voice limit, a limiter, and the queue that plays results rewards one after another. It suspends when idle, muted or in a hidden tab, and resumes on the next tap.
+- **`ambient.ts`** — optional, separately controlled background chords with no beat; quieter during play.
+- **`ui.ts`** — one listener gives buttons and links their sounds. Override with `data-sound="back"` or silence with `data-sound="none"`.
+- **Fair play** — Memory Matrix tones follow the order of the sequence, never tile positions, and are silent on levels with decoy tiles. No sound carries information that isn't also on screen.
+- **Preferences** — master, effects and ambient switches and volumes are stored with the save; the pause menu has quick controls.
 
 ## Gameplay depth & modifiers (`src/lib/modifiers.ts`)
 

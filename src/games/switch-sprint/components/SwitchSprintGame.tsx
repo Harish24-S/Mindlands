@@ -5,7 +5,7 @@ import { GameLayout, onArrow } from '@/components/games/GameLayout'
 import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
-import { playSound } from '@/lib/audio'
+import { playHit, playSound } from '@/lib/audio'
 import { burstTile } from '@/lib/fx'
 import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
@@ -100,7 +100,7 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
         })
         bump(pts)
         burstTile(idx!, combo + 1)
-        playSound('correct')
+        playHit('switch-sprint', combo + 1)
       } else {
         setIncorrect((c) => c + 1)
         setCombo(0)
@@ -137,7 +137,7 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
         setChosen(null)
         setLastOk(null)
         if (next.switched || endOfRound) {
-          if (next.switched) playSound('switch')
+          if (next.switched) playSound('ruleSwitch', { rule: next.rule })
           setPhase('cue')
         } else setPhase('trial')
         setPhaseStart(now())

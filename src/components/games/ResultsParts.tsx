@@ -11,6 +11,7 @@ import { usePlayInView } from '@/hooks/usePlayInView'
 import { closestAchievements } from '@/lib/achievementProgress'
 import { playerSummary } from '@/lib/adaptive'
 import { cn } from '@/lib/cn'
+import { playSound } from '@/lib/audio'
 import { burst, GOLD } from '@/lib/fx'
 import { formatScore, playerLevelFromXp } from '@/lib/scoring'
 import { GAMES } from '@/games/registry'
@@ -24,7 +25,13 @@ export function StarRow({ stars }: { stars: number }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const timers = Array.from({ length: stars }, (_, i) =>
-      window.setTimeout(() => burst(ref.current?.children[i], { colors: GOLD, count: 14 + i * 5, power: 5 + i, shape: 'star', size: 7 }), 560 + i * 300),
+      window.setTimeout(
+        () => {
+          playSound('star', { step: i })
+          burst(ref.current?.children[i], { colors: GOLD, count: 14 + i * 5, power: 5 + i, shape: 'star', size: 7 })
+        },
+        560 + i * 300,
+      ),
     )
     return () => timers.forEach(clearTimeout)
   }, [stars])

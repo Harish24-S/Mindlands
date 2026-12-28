@@ -90,7 +90,14 @@ export interface DailyRecord {
 }
 
 export interface Preferences {
+  /** Global sound switch. The settings below only matter while this is on. */
   sound: boolean
+  /** Volumes are slider positions, 0..1. */
+  volume: number
+  effects: boolean
+  effectsVolume: number
+  ambient: boolean
+  ambientVolume: number
   reduceMotion: boolean
   theme: 'dark'
   showKeyboardHints: boolean
