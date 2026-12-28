@@ -22,12 +22,12 @@ export function Toggle({
   return (
     <label
       className={cn(
-        'flex items-center gap-4',
+        'flex items-center gap-4 phone:gap-3',
         disabled ? 'cursor-not-allowed' : 'cursor-pointer',
         !bare && 'rounded-2xl bg-white/[0.03] border border-white/[0.06] px-4 py-3.5',
       )}
     >
-      <span className="size-10 rounded-xl bg-white/[0.06] flex items-center justify-center text-ink-200 shrink-0">{icon}</span>
+      <span className="size-10 rounded-xl bg-white/[0.06] flex items-center justify-center text-ink-200 shrink-0 max-[400px]:hidden">{icon}</span>
       <span className="flex-1 min-w-0">
         <span className="block font-display font-semibold text-white">{label}</span>
         <span className="block text-sm text-ink-300">{description}</span>

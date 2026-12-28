@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Award, Check, Flame, Pencil, Sparkles, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { PlayerLevelCard, StatTile, WeeklyChart, HistoryList } from '@/components/dashboard/widgets'
+import { Fold } from '@/components/common/Fold'
 import { FramePicker } from '@/components/dashboard/FramePicker'
 import { Stars } from '@/components/common/Stars'
 import { GameTrends, PersonalBestList, RecentChallengeList } from '@/components/dashboard/trends'
@@ -36,11 +37,11 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="grid gap-6 stagger">
-      <header className="card relative overflow-hidden p-6 sm:p-8">
+    <div className="grid gap-6 phone:gap-3 stagger">
+      <header className="card relative overflow-hidden p-4 sm:p-8">
         <div className="absolute -top-20 -right-20 size-72 rounded-full bg-cyan-500/20 blur-3xl" aria-hidden="true" />
-        <div className="relative flex flex-col sm:flex-row sm:items-center gap-5">
-          <span className="size-20 rounded-3xl bg-gradient-to-br from-violet-500 via-blue-500 to-cyan-400 flex items-center justify-center font-display font-black text-3xl text-white shadow-[0_20px_50px_-20px_rgba(139,92,246,.9)] shrink-0">
+        <div className="relative flex flex-row flex-wrap sm:flex-nowrap items-center gap-5 phone:gap-3">
+          <span className="size-20 phone:size-14 rounded-3xl phone:rounded-2xl bg-gradient-to-br from-violet-500 via-blue-500 to-cyan-400 flex items-center justify-center font-display font-black text-3xl phone:text-xl text-white shadow-[0_20px_50px_-20px_rgba(139,92,246,.9)] shrink-0">
             {save.profile.name
               .split(' ')
               .slice(0, 2)
@@ -49,7 +50,7 @@ export function ProfilePage() {
               .toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
-            <div className="label">Local player profile</div>
+            <div className="label phone:hidden">Local player profile</div>
             {editing ? (
               <form
                 className="flex items-center gap-2 mt-1"
@@ -71,16 +72,18 @@ export function ProfilePage() {
                 </button>
               </form>
             ) : (
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-white mt-0.5 flex items-center gap-3 flex-wrap">
+              <h1 className="text-3xl sm:text-4xl phone:text-xl font-extrabold text-white mt-0.5 flex items-center gap-3 phone:gap-1">
                 {save.profile.name}
-                <button type="button" className="btn-icon size-9" onClick={() => setEditing(true)} aria-label="Edit display name">
+                <button type="button" className="btn-icon shrink-0" onClick={() => setEditing(true)} aria-label="Edit display name">
                   <Pencil size={16} />
                 </button>
               </h1>
             )}
-            <p className="text-sm text-ink-300 mt-1">Generated on this device, stored only here. Rename it if you like — nothing is sent anywhere.</p>
+            <p className="text-sm text-ink-300 mt-1 phone:hidden">
+              Generated on this device, stored only here. Rename it if you like — nothing is sent anywhere.
+            </p>
           </div>
-          <Link to="/progress" className="btn-secondary self-start sm:self-center">
+          <Link to="/progress" className="btn-secondary self-start sm:self-center phone:w-full">
             Full history & achievements <ArrowRight size={16} />
           </Link>
         </div>
@@ -106,50 +109,38 @@ export function ProfilePage() {
 
       <div className="grid lg:grid-cols-2 gap-4">
         <PlayerLevelCard />
-        <WeeklyChart />
+        <div className="grid phone:hidden">
+          <WeeklyChart />
+        </div>
       </div>
 
       <FramePicker />
 
       {/* Personal progress — real sessions only */}
-      <section className="card p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
-          <div>
-            <div className="label">Your trends, per game</div>
-            <h2 className="font-display text-xl font-bold text-white">Are you improving?</h2>
-            <p className="text-sm text-ink-300 mt-1 max-w-xl">
-              Each line is the accuracy of your last twelve sessions. The comparison is your most recent five against the five before — your own history,
-              nothing else.
-            </p>
-          </div>
-        </div>
+      <Fold
+        id="trends"
+        title="Are you improving?"
+        summary="Accuracy trends"
+        intro="Each line is the accuracy of your last twelve sessions. The comparison is your most recent five against the five before: your own history, nothing else."
+      >
         <GameTrends />
-      </section>
+      </Fold>
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <section className="card p-5">
-          <div className="label">Personal bests</div>
-          <h2 className="font-display text-lg font-bold text-white mb-3">Top score in each world</h2>
+      <div className="grid md:grid-cols-2 gap-4 phone:gap-3 items-start">
+        <Fold id="bests" title="Personal bests">
           <PersonalBestList />
-        </section>
-        <section className="card p-5">
-          <div className="label">Recently completed</div>
-          <h2 className="font-display text-lg font-bold text-white mb-3">Challenges &amp; quests</h2>
+        </Fold>
+        <Fold id="challenges" title="Challenges and quests">
           <RecentChallengeList />
-        </section>
+        </Fold>
       </div>
 
       {/* Adaptive levels */}
-      <section className="card p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
-          <div>
-            <div className="label">Your difficulty, per game</div>
-            <h2 className="font-display text-xl font-bold text-white">Where Mindlands will start you next</h2>
-          </div>
-          <p className="text-xs text-ink-400 max-w-sm">
-            Transparent rule: three 3★ runs at a level → step up; under 60% accuracy or two failures → step back. Nothing hidden.
-          </p>
-        </div>
+      <Fold
+        id="levels"
+        title="Your next levels"
+        intro="Three runs with three stars at a level step you up. Under 60% accuracy, or two unfinished runs, steps you back."
+      >
         <div className="grid md:grid-cols-2 gap-3">
           {summary.games.map((g) => {
             const game = GAMES[g.gameId]
@@ -190,7 +181,7 @@ export function ProfilePage() {
                     </div>
                   ))}
                 </dl>
-                <div className="mt-2 text-[11px] text-ink-400">
+                <div className="mt-2 text-xs text-ink-400">
                   {g.levelsDone}/{LEVELS_PER_GAME} levels · {g.stars} stars ·{' '}
                   {g.daysSincePlayed === null ? 'never played' : g.daysSincePlayed === 0 ? 'played today' : `last played ${g.daysSincePlayed}d ago`}
                 </div>
@@ -198,22 +189,21 @@ export function ProfilePage() {
             )
           })}
         </div>
-      </section>
+      </Fold>
 
       {/* Adaptive tuning */}
-      <section className="card p-5 sm:p-6">
-        <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
-          <div>
-            <div className="label">Adaptive tuning, per game</div>
-            <h2 className="font-display text-xl font-bold text-white">How each game is currently tuned for you</h2>
-          </div>
-          <p className="text-xs text-ink-400 max-w-md">
+      <Fold
+        id="tuning"
+        title="How games adapt to you"
+        intro={
+          <>
             Judged on your last {DEFAULT_THRESHOLDS.windowSize} runs: ≥{Math.round(DEFAULT_THRESHOLDS.increaseAccuracy * 100)}% and consistent → one notch
             harder; under {Math.round(DEFAULT_THRESHOLDS.decreaseAccuracy * 100)}% in {DEFAULT_THRESHOLDS.decreaseCount} of{' '}
             {DEFAULT_THRESHOLDS.decreaseLookback} → one notch easier. One parameter changes at a time. Speed is only measured against your own pace on this
             device, and never raises difficulty by itself.
-          </p>
-        </div>
+          </>
+        }
+      >
         <div className="grid md:grid-cols-2 gap-3">
           {summary.games.map((g) => {
             const game = GAMES[g.gameId]
@@ -277,9 +267,9 @@ export function ProfilePage() {
             )
           })}
         </div>
-      </section>
+      </Fold>
 
-      <div className="grid md:grid-cols-3 gap-4">
+      <div className="grid md:grid-cols-3 gap-4 phone:hidden">
         <section className="card p-5">
           <div className="label">Most played</div>
           {summary.mostPlayed ? (
@@ -328,11 +318,9 @@ export function ProfilePage() {
         </section>
       </div>
 
-      <section className="card p-5 sm:p-6">
-        <div className="label">Recent activity</div>
-        <h2 className="font-display text-xl font-bold text-white mb-2">Last 10 games</h2>
+      <Fold id="history" title="Recent games" summary="Last 10">
         <HistoryList entries={save.history.slice(0, 10)} />
-      </section>
+      </Fold>
     </div>
   )
 }

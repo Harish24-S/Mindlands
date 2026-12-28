@@ -1,4 +1,3 @@
-import type { ComponentType } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import type { GameId, GameResult, PlayMode, Tier } from '@/types'
 import type { Ladder } from '@/lib/difficulty'
@@ -52,7 +51,6 @@ export interface GameDefinition<C extends LevelConfigBase = LevelConfigBase> {
   getLevel: (level: number) => C
   /** Adaptive tuning ladder: single-parameter steps applied on top of a level config. */
   ladder: Ladder<C>
-  Component: ComponentType<GameComponentProps<C>>
   /** SEO slug for the public guide page. */
   slug: string
 }

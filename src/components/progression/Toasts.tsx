@@ -69,7 +69,7 @@ function ToastItem({ t }: { t: Toast }) {
         <div className="text-xs uppercase tracking-wider text-amber-300 font-bold">{t.title}</div>
         {t.body && <div className="font-display font-semibold text-white truncate">{t.body}</div>}
       </div>
-      <button type="button" className="ml-auto text-ink-300 hover:text-white text-xs px-1" onClick={() => toast.dismiss(t.id)} aria-label="Dismiss">
+      <button type="button" className="btn-icon ml-auto -mr-2 shrink-0" onClick={() => toast.dismiss(t.id)} aria-label="Dismiss">
         ✕
       </button>
     </div>
@@ -83,7 +83,10 @@ export function ToastHost() {
     () => toasts,
   )
   return (
-    <div className="fixed top-20 inset-x-0 z-[70] flex flex-col items-center gap-2 px-4 pointer-events-none" aria-live="polite">
+    <div
+      className="fixed top-20 phone:top-[calc(var(--safe-t)+0.5rem)] inset-x-0 z-[70] flex flex-col items-center gap-2 px-4 pointer-events-none"
+      aria-live="polite"
+    >
       {list.map((t) => (
         <ToastItem key={t.id} t={t} />
       ))}

@@ -40,7 +40,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="grid gap-6 max-w-3xl">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 max-w-3xl">
       <header>
         <div className="label">Settings</div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Preferences & data</h1>

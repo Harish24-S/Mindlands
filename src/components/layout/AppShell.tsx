@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CalendarDays, Globe2, Home, Map as MapIcon, Menu, Settings, UserRound, Volume2, VolumeX, X } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -30,6 +30,14 @@ const FOOTER_LINKS = [
   { to: '/contact', label: 'Contact' },
 ]
 
+function PageFallback() {
+  return (
+    <div className="py-20 flex justify-center" aria-busy="true" aria-label="Loading">
+      <div className="size-10 rounded-full border-2 border-white/10 border-t-cyan-400 animate-spin" />
+    </div>
+  )
+}
+
 export function AppShell() {
   const location = useLocation()
   const save = useSave()
@@ -55,6 +63,19 @@ export function AppShell() {
     if (heading && !heading.hasAttribute('tabindex')) heading.tabIndex = -1
     heading?.focus({ preventScroll: true })
   }, [location.pathname])
+
+  // Links to a section of a page (#badges, #frames). Runs after the page has placed itself at the top.
+  useEffect(() => {
+    if (!location.hash) return
+    let tries = 0
+    // The page itself may still be loading, so keep looking for up to three seconds.
+    const t = window.setInterval(() => {
+      const target = document.getElementById(location.hash.slice(1))
+      target?.scrollIntoView({ block: 'start', behavior: 'instant' })
+      if (target || ++tries > 30) clearInterval(t)
+    }, 100)
+    return () => clearInterval(t)
+  }, [location.pathname, location.hash])
 
   // The nav marker slides to the current section. Measured after layout, written straight to the element.
   const navRef = useRef<HTMLElement>(null)
@@ -104,12 +125,15 @@ export function AppShell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn-primary">
         Skip to content
       </a>
-      <header data-site-header className={cn('sticky top-0 z-40 transition-all', 'bg-ink-900/70 backdrop-blur-xl border-b border-white/[0.06]')}>
+      <header
+        data-site-header
+        className="sticky top-0 z-40 pt-[var(--safe-t)] bg-ink-900/70 backdrop-blur-xl phone:bg-ink-900 phone:backdrop-blur-none border-b border-white/[0.06] [@media(max-height:560px)]:static"
+      >
         <div className="hairline-gradient h-px w-full absolute bottom-0 left-0 opacity-70" aria-hidden="true" />
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center gap-4">
+        <div className="mx-auto max-w-6xl pl-[max(1rem,var(--safe-l))] pr-[max(1rem,var(--safe-r))] sm:px-6 h-16 phone:h-14 flex items-center gap-4">
           <Link
             to="/"
-            className="shrink-0 rounded-xl transition-transform hover:scale-[1.03] active:scale-[0.98] [&_svg]:transition-[filter] hover:[&_svg]:drop-shadow-[0_0_16px_rgba(34,211,238,.7)]"
+            className="shrink-0 inline-flex items-center min-h-11 rounded-xl transition-transform hover:scale-[1.03] active:scale-[0.98] [&_svg]:transition-[filter] hover:[&_svg]:drop-shadow-[0_0_16px_rgba(34,211,238,.7)]"
             aria-label="Mindlands home"
           >
             <Logo />
@@ -207,25 +231,34 @@ export function AppShell() {
         </nav>
       </header>
 
-      <main id="main" tabIndex={-1} className={cn('flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 outline-none', inSession ? 'py-3 sm:py-5' : 'py-6 sm:py-10')}>
-        <div key={location.pathname} className={cn(!reduce && 'animate-rise')}>
-          <Outlet />
-        </div>
+      <main
+        id="main"
+        tabIndex={-1}
+        className={cn(
+          'flex-1 mx-auto w-full max-w-6xl pl-[max(1rem,var(--safe-l))] pr-[max(1rem,var(--safe-r))] sm:px-6 outline-none',
+          inSession ? 'py-3 sm:py-5' : 'py-4 sm:py-10',
+        )}
+      >
+        <Suspense fallback={<PageFallback />}>
+          <div key={location.pathname} className={cn(!reduce && 'animate-rise')}>
+            <Outlet />
+          </div>
+        </Suspense>
       </main>
 
       {!inGame && (
         <footer className="border-t border-white/[0.06] mt-10">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 grid gap-8 md:grid-cols-[1.2fr_1fr_1fr]">
-            <div>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 phone:py-6 grid gap-8 phone:gap-4 md:grid-cols-[1.2fr_1fr_1fr]">
+            <div className="phone:hidden">
               <Logo />
               <p className="text-sm text-ink-300 mt-3 max-w-sm">
                 Train your focus. Challenge your mind. Beat your best. Free, browser-based brain games with no sign-up. Progress is stored locally on this
                 device.
               </p>
             </div>
-            <div>
-              <div className="label mb-3">Games</div>
-              <ul className="space-y-1 text-sm">
+            <div className="phone:hidden">
+              <div className="label mb-3 phone:mb-1">Games</div>
+              <ul className="space-y-1 phone:space-y-0 phone:grid phone:grid-cols-2 text-sm">
                 {[
                   ['/games/focus-finder', 'Focus Finder'],
                   ['/games/memory-matrix', 'Memory Matrix'],
@@ -233,7 +266,7 @@ export function AppShell() {
                   ['/games/switch-sprint', 'Switch Sprint'],
                 ].map(([to, label]) => (
                   <li key={to}>
-                    <Link to={to} className="inline-block py-1 text-ink-200 hover:text-white">
+                    <Link to={to} className="inline-flex items-center min-h-8 phone:min-h-11 text-ink-200 hover:text-white">
                       {label}
                     </Link>
                   </li>
@@ -241,11 +274,11 @@ export function AppShell() {
               </ul>
             </div>
             <div>
-              <div className="label mb-3">Mindlands</div>
-              <ul className="space-y-1 text-sm">
+              <div className="label mb-3 phone:mb-1">Mindlands</div>
+              <ul className="space-y-1 phone:space-y-0 phone:grid phone:grid-cols-2 text-sm">
                 {FOOTER_LINKS.map((l) => (
                   <li key={l.to}>
-                    <Link to={l.to} className="inline-block py-1 text-ink-200 hover:text-white">
+                    <Link to={l.to} className="inline-flex items-center min-h-8 phone:min-h-11 text-ink-200 hover:text-white">
                       {l.label}
                     </Link>
                   </li>
@@ -262,7 +295,7 @@ export function AppShell() {
       {/* Mobile bottom nav */}
       {!inGame && (
         <nav
-          className="lg:hidden sticky bottom-0 z-40 bg-ink-900/85 backdrop-blur-xl border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)]"
+          className="lg:hidden sticky bottom-0 z-40 bg-ink-900/85 backdrop-blur-xl phone:bg-ink-900 phone:backdrop-blur-none border-t border-white/[0.08] pb-[var(--safe-b)]"
           aria-label="Bottom"
         >
           <div className="grid grid-cols-4">
@@ -272,7 +305,10 @@ export function AppShell() {
                 to={n.to}
                 end={n.end}
                 className={({ isActive }) =>
-                  cn('flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold', isActive ? 'text-cyan-300' : 'text-ink-300')
+                  cn(
+                    'flex flex-col items-center justify-center gap-1 min-h-14 [@media(max-height:560px)]:flex-row [@media(max-height:560px)]:min-h-11 text-xs font-semibold active:bg-white/[0.06]',
+                    isActive ? 'text-cyan-300' : 'text-ink-300',
+                  )
                 }
               >
                 <n.icon size={20} /> {n.label}

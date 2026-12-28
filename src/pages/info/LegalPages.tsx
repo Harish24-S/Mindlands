@@ -85,7 +85,7 @@ export function FaqPage() {
       <div className="not-prose grid gap-3">
         {items.map((it) => (
           <details key={it.q} className="card p-5 group">
-            <summary className="font-display font-semibold text-white cursor-pointer list-none flex items-center justify-between gap-3">
+            <summary className="font-display font-semibold text-white cursor-pointer list-none flex items-center justify-between gap-3 min-h-11">
               {it.q}
               <span className="text-ink-400 group-open:rotate-45 transition-transform text-xl leading-none">+</span>
             </summary>
@@ -133,10 +133,7 @@ export function PrivacyPage() {
         active configuration. Ads will never be placed inside active gameplay.
       </p>
       <h2>5. Third-party resources</h2>
-      <p>
-        The site loads web fonts from Google Fonts. Your browser requests those files directly from Google, which may log the request. No other third-party
-        resources are loaded while advertising is disabled.
-      </p>
+      <p>Fonts, scripts and images all come from Mindlands itself. No third-party resources are loaded while advertising is disabled.</p>
       <h2>6. Children</h2>
       <p>
         Mindlands does not knowingly collect personal information from anyone, including children. Because no data is collected or stored by us, there is

@@ -4,6 +4,7 @@ import { GameHud } from '@/components/games/GameHud'
 import { GameLayout, onArrow } from '@/components/games/GameLayout'
 import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
+import { useTap } from '@/hooks/useTap'
 import { useGameClock } from '@/hooks/useGameClock'
 import { playHit, playSound } from '@/lib/audio'
 import { burstTile } from '@/lib/fx'
@@ -21,7 +22,7 @@ const FEEDBACK_MS = 380
 const FEEDBACK_WRONG_MS = 800
 const SWITCH_GRACE_MS = 400
 
-function StimView({ stim, size = 64 }: { stim: Stim; size?: number }) {
+function StimView({ stim, size = 64 }: { stim: Stim; size?: number | string }) {
   return <Glyph variant={stim.shape} color={COLOR_HEX[stim.color]} size={size} title={`${stim.color} ${stim.shape}`} />
 }
 
@@ -173,6 +174,7 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
     return () => window.removeEventListener('keydown', onKey)
   }, [paused, phase, resolve])
 
+  const tap = useTap((i: number) => resolve(i), 'down')
   const ruleTone =
     trial.rule === 'color'
       ? 'from-violet-500/30 to-blue-500/20 border-violet-400/40'
@@ -205,7 +207,7 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
         <div
           key={`${trial.rule}-${showRule}`}
           className={cn(
-            'rounded-2xl border bg-gradient-to-r px-4 py-3 flex items-center justify-between gap-3 min-h-[82px] max-[359px]:min-h-[104px] sm:min-h-[66px] transition-all',
+            'rounded-2xl border bg-gradient-to-r px-4 py-3 flex items-center justify-between gap-3 min-h-[66px] phone:relative phone:px-3 phone:py-1.5 phone:min-h-16 phone:justify-center phone:text-center',
             showRule ? `${ruleTone} animate-[slideDown_.35s_ease-out]` : 'from-white/[0.03] to-white/[0.03] border-white/10',
           )}
           data-testid="rule-banner"
@@ -213,26 +215,28 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
           <div className="flex items-center gap-3">
             <span
               className={cn(
-                'size-9 rounded-xl flex items-center justify-center',
+                'size-9 rounded-xl flex items-center justify-center phone:hidden',
                 trial.switched && phase === 'cue' ? 'bg-white/15 animate-[spin_.6s_ease-out]' : 'bg-white/[0.06]',
               )}
             >
               <ArrowLeftRight size={18} />
             </span>
             <div>
-              <div className="font-display font-bold text-white text-lg leading-tight">{showRule ? RULE_LABEL[trial.rule] : 'Rule hidden — remember it'}</div>
-              <div className="text-xs text-ink-300">{showRule ? RULE_HINT[trial.rule] : 'The rule only shows when it changes.'}</div>
+              <div className="font-display font-bold text-white text-lg phone:text-xl leading-tight">
+                {showRule ? RULE_LABEL[trial.rule] : 'Rule hidden — remember it'}
+              </div>
+              <div className="text-sm text-ink-200 phone:leading-tight">{showRule ? RULE_HINT[trial.rule] : 'The rule only shows when it changes.'}</div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 phone:absolute phone:-top-2 phone:right-2">
             {mirror && <span className="chip border-amber-400/40 bg-amber-400/10 text-amber-200">Mirror</span>}
             {trial.switched && phase === 'cue' && <span className="chip border-white/20 bg-white/10 text-white">New rule</span>}
           </div>
         </div>
       }
     >
-      <div className="flex flex-col gap-3 sm:gap-4">
-        <div className="glass rounded-3xl px-5 flex items-center justify-center h-[clamp(10rem,24svh,12.75rem)] relative overflow-hidden">
+      <div className="flex flex-col gap-4 phone:gap-2 phone:flex-1">
+        <div className="glass rounded-3xl px-5 flex items-center justify-center h-[clamp(10rem,24svh,12.75rem)] phone:h-auto phone:min-h-28 phone:flex-1 relative overflow-hidden">
           <div
             className="absolute inset-0 opacity-30 pointer-events-none"
             style={{ background: `radial-gradient(260px 120px at 50% 60%, ${COLOR_HEX[trial.stim.color]}33, transparent 70%)` }}
@@ -263,15 +267,15 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
                   <div key={k} className="flex flex-col items-center gap-2">
                     <div
                       className={cn(
-                        'size-28 sm:size-32 rounded-3xl bg-white/[0.05] border flex items-center justify-center transition-all',
+                        'size-32 phone:size-[clamp(5.5rem,20svh,8.5rem)] rounded-3xl bg-white/[0.05] border flex items-center justify-center transition-all',
                         isReal && trial.decoy ? 'border-cyan-400 ring-2 ring-cyan-400/60 shadow-[0_0_30px_-6px_#22d3ee]' : 'border-white/10',
                         !isReal && 'opacity-80',
                         phase === 'feedback' && isReal && (lastOk ? 'animate-[flashGreen_.4s_ease-out]' : 'animate-[flashRed_.4s_ease-out]'),
                       )}
                     >
-                      {stimHidden ? <span className="font-display text-4xl font-bold text-ink-300">?</span> : <StimView stim={st} size={84} />}
+                      {stimHidden ? <span className="font-display text-4xl font-bold text-ink-300">?</span> : <StimView stim={st} size="66%" />}
                     </div>
-                    <span className={cn('text-xs capitalize', isReal ? 'text-ink-300' : 'text-ink-500')}>
+                    <span className={cn('text-sm capitalize [@media(max-height:330px)]:hidden', isReal ? 'text-ink-200' : 'text-ink-400')}>
                       {stimHidden ? (isReal ? 'hidden' : '') : `${st.color} ${st.shape}`}
                     </span>
                   </div>
@@ -293,7 +297,7 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
         </div>
 
         {/* Buttons */}
-        <div className="grid grid-cols-4 gap-2 sm:gap-3" role="group" aria-label="Response buttons" data-board tabIndex={-1} onKeyDown={onArrow}>
+        <div className="tile-grid is-roomy grid-cols-4" role="group" aria-label="Response buttons" data-board tabIndex={-1} onKeyDown={onArrow}>
           {trial.buttons.map((b, i) => {
             const isAnswer = i === trial.answer
             const revealed = phase === 'feedback'
@@ -303,10 +307,10 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
                 type="button"
                 data-idx={i}
                 aria-disabled={phase !== 'trial'}
-                onClick={() => resolve(i)}
+                {...tap(i)}
                 aria-label={`Button ${i + 1}: ${b.color} ${b.shape}`}
                 className={cn(
-                  'tile min-h-[84px] sm:min-h-[110px] flex-col gap-1',
+                  'tile min-h-[110px] phone:min-h-[clamp(5.75rem,17svh,7.5rem)] flex-col gap-1.5',
                   revealed && isAnswer && 'tile-correct',
                   revealed && chosen === i && !isAnswer && 'tile-wrong',
                   phase === 'cue' && 'opacity-60',
@@ -314,11 +318,11 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
               >
                 <span
                   data-key={i + 1}
-                  className="absolute top-1.5 left-2 text-[11px] font-bold text-ink-400 tabular-nums before:content-[attr(data-key)]"
+                  className="absolute top-1.5 left-2 text-xs font-bold text-ink-300 tabular-nums phone:hidden before:content-[attr(data-key)]"
                   aria-hidden="true"
                 />
                 <StimView stim={b} size={44} />
-                <span className="text-[10px] sm:text-xs text-ink-300 capitalize leading-none">
+                <span className="text-xs text-ink-200 capitalize leading-tight text-center phone:[word-spacing:100vw]">
                   {b.color} {b.shape}
                 </span>
               </button>

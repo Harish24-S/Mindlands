@@ -21,7 +21,7 @@ export function LibraryPage() {
           level map.
         </p>
       </header>
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         {GAME_LIST.map((g) => (
           <GameCard key={g.id} game={g} headingLevel={2} />
         ))}
@@ -34,9 +34,9 @@ export function LibraryPage() {
             <div className="text-sm text-ink-300">Each game has a guide covering mechanics, scoring and what it practises.</div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 phone:grid phone:grid-cols-2 phone:w-full">
           {GAME_LIST.map((g) => (
-            <Link key={g.id} to={`/games/${g.slug}`} className="btn-secondary text-sm min-h-10 px-4">
+            <Link key={g.id} to={`/games/${g.slug}`} className="btn-secondary text-sm px-4 phone:px-2">
               {g.name} guide
             </Link>
           ))}

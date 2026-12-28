@@ -328,7 +328,7 @@ export function GuidePage() {
             <ul className="space-y-2 text-sm">
               {others.map((g) => (
                 <li key={g.slug}>
-                  <Link to={`/guides/${g.slug}`} className="inline-block py-1 text-white hover:text-cyan-300">
+                  <Link to={`/guides/${g.slug}`} className="inline-flex items-center min-h-8 phone:min-h-11 text-white hover:text-cyan-300">
                     {g.title}
                   </Link>
                 </li>

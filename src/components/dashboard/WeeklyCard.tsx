@@ -28,7 +28,10 @@ export function WeeklyCard({ className, compact = false }: { className?: string;
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="label flex items-center gap-1.5">
-              <CalendarRange size={12} /> Weekly challenge · {formatWeekRange(week)}
+              <CalendarRange size={12} className="shrink-0" />
+              <span>
+                Weekly<span className="phone:hidden"> challenge</span> · {formatWeekRange(week)}
+              </span>
             </div>
             <h2 id="weekly-title" className="font-display text-xl font-bold text-white mt-0.5">
               {all ? 'Week complete — nicely done' : done === 0 ? 'Three optional goals' : `${done} of ${goals.length} goals done`}
@@ -60,7 +63,7 @@ export function WeeklyCard({ className, compact = false }: { className?: string;
               </span>
               <div className="min-w-0 flex-1">
                 <div className={cn('font-display font-semibold text-sm leading-tight', g.done ? 'text-white' : 'text-ink-100')}>{g.title}</div>
-                {!compact && <div className="text-[11px] text-ink-400 mt-0.5 leading-snug">{g.def.description}</div>}
+                {!compact && <div className="text-xs text-ink-400 mt-0.5 leading-snug">{g.def.description}</div>}
                 {!g.done && (
                   <div className="mt-1.5 h-1 rounded-full bg-white/[0.06] overflow-hidden" aria-hidden="true">
                     <div
@@ -70,7 +73,7 @@ export function WeeklyCard({ className, compact = false }: { className?: string;
                   </div>
                 )}
               </div>
-              <span className="text-[11px] text-ink-400 shrink-0">+{WEEKLY_GOAL_XP} XP</span>
+              <span className="text-xs text-ink-400 shrink-0">+{WEEKLY_GOAL_XP} XP</span>
             </li>
           ))}
         </ol>
@@ -93,7 +96,7 @@ export function WeeklyCard({ className, compact = false }: { className?: string;
             />
           ) : (
             compact && (
-              <Link to="/progress#weekly" className="text-sm text-cyan-300 hover:underline underline-offset-4">
+              <Link to="/progress#weekly" className="link">
                 Details
               </Link>
             )

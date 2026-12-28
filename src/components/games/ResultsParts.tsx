@@ -36,7 +36,12 @@ export function StarRow({ stars }: { stars: number }) {
       {[0, 1, 2].map((i) => (
         <span
           key={i}
-          className={cn('relative block', i === 1 ? 'size-24 sm:size-28 mb-3' : 'size-18 sm:size-22', i === 0 && '-rotate-12', i === 2 && 'rotate-12')}
+          className={cn(
+            'relative block',
+            i === 1 ? 'size-24 sm:size-28 phone:size-16 mb-3 phone:mb-1.5' : 'size-18 sm:size-22 phone:size-12',
+            i === 0 && '-rotate-12',
+            i === 2 && 'rotate-12',
+          )}
         >
           <svg viewBox="0 0 100 100" className="absolute inset-0" aria-hidden="true">
             <path d={STAR} fill="rgb(3 6 18 / 0.4)" stroke="rgb(255 255 255 / 0.22)" strokeWidth="2.5" />

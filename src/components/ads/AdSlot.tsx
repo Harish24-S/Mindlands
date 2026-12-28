@@ -53,7 +53,7 @@ export function AdSlot({ slot, className, minHeight = 100, format = 'auto', labe
 
   return (
     <div className={cn('w-full overflow-hidden', className)} style={{ minHeight }} aria-label="Advertisement">
-      {labelled && <div className="text-[10px] uppercase tracking-wider text-ink-500 text-center mb-1">Advertisement</div>}
+      {labelled && <div className="text-xs uppercase tracking-wider text-ink-500 text-center mb-1">Advertisement</div>}
       <ins
         ref={ref}
         className="adsbygoogle block"

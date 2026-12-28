@@ -21,7 +21,7 @@ export function HowToPlayPage() {
             <ul className="space-y-1.5 text-sm">
               {GAME_LIST.map((g) => (
                 <li key={g.id}>
-                  <Link to={`/games/${g.slug}`} className="inline-block py-1 text-white hover:text-cyan-300">
+                  <Link to={`/games/${g.slug}`} className="inline-flex items-center min-h-8 phone:min-h-11 text-white hover:text-cyan-300">
                     {g.name}
                   </Link>
                 </li>

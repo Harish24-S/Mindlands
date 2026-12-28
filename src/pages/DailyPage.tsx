@@ -37,7 +37,7 @@ export function DailyPage() {
 
   if (badParam) return <Navigate to="/daily" replace />
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 phone:gap-4">
       <header>
         <div className="label">Shared challenge</div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Daily Challenge</h1>
@@ -84,7 +84,7 @@ export function DailyPage() {
         </Link>
         <button
           type="button"
-          className="btn-secondary text-sm"
+          className="btn-secondary text-sm phone:px-3.5"
           onClick={() =>
             share({
               title: 'Mindlands Daily Challenge',
@@ -102,14 +102,14 @@ export function DailyPage() {
             {formatDateShort(addDays(date, 1))} <ChevronRight size={16} />
           </Link>
         ) : (
-          <span className="w-24" />
+          <span className="w-24 phone:w-0" />
         )}
       </div>
 
       <ChallengeCodeEntry />
 
-      <section className="card p-5 sm:p-6">
-        <div className="flex items-center justify-between mb-4">
+      <section className="card p-5 sm:p-6 phone:p-3">
+        <div className="flex items-center justify-between mb-4 phone:px-1">
           <div>
             <div className="label">History</div>
             <h2 className="font-display text-xl font-bold text-white">
@@ -130,7 +130,7 @@ export function DailyPage() {
                   <Link
                     to={d === today ? '/daily' : `/daily/${d}`}
                     className={cn(
-                      'flex flex-col items-center gap-1 rounded-xl border px-0.5 py-2.5 min-h-11 text-center transition-colors',
+                      'flex flex-col items-center gap-1 rounded-xl border px-0.5 py-2.5 min-h-12 text-center transition-colors',
                       r?.completedAt
                         ? 'border-emerald-400/40 bg-emerald-400/10'
                         : r
@@ -140,7 +140,7 @@ export function DailyPage() {
                     )}
                     aria-label={`${formatDateLong(d)}: ${r?.completedAt ? `completed, ${r.bestScore} points` : r ? 'attempted' : 'not played'}`}
                   >
-                    <span className="text-[10px] text-ink-400">{formatDateShort(d)}</span>
+                    <span className="text-xs text-ink-300 leading-tight">{formatDateShort(d)}</span>
                     <G size={14} className="text-ink-200" />
                     {r?.completedAt ? <Check size={12} className="text-emerald-400" /> : <span className="size-3" />}
                   </Link>

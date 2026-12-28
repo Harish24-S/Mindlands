@@ -5,6 +5,8 @@ import { GameLayout, boardWidth } from '@/components/games/GameLayout'
 import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
+import { SIDEWAYS, useMediaQuery } from '@/hooks/useMediaQuery'
+import { useTap } from '@/hooks/useTap'
 import { useTimerWarning } from '@/hooks/useTimerWarning'
 import { playHit, playSound } from '@/lib/audio'
 import { burstTile } from '@/lib/fx'
@@ -74,6 +76,10 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       : shifted
         ? round.displayTargets.slice(round.targets.length / 2)
         : round.displayTargets.slice(0, round.targets.length / 2)
+  // On its side a phone is wide and short, so the longer edge of the grid lies across it. Same tiles, same order.
+  const sideways = useMediaQuery(SIDEWAYS)
+  const cols = sideways ? Math.max(effective.cols, effective.rows) : effective.cols
+  const rows = effective.cols + effective.rows - cols
   const instruction =
     round.mode === 'odd-one-out' ? 'Find the odd ones out' : round.mirrored ? 'Find the mirror image of' : shifted ? 'New target!' : 'Find all'
   const targetNames = activeTargets.map(describeSym).join(' and ')
@@ -218,19 +224,63 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       if (!e.repeat && e.target !== gridRef.current) select(focusIdx, e.timeStamp)
       return
     }
-    const next = e.target === gridRef.current && e.key.startsWith('Arrow') ? focusIdx : gridMove(e.key, focusIdx, effective.cols, round.cells.length)
+    const next = e.target === gridRef.current && e.key.startsWith('Arrow') ? focusIdx : gridMove(e.key, focusIdx, cols, round.cells.length)
     if (next === null) return
     e.preventDefault()
     setFocusIdx(next)
     gridRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${next}"]`)?.focus({ preventScroll: true })
   }
 
-  const tileSize = useMemo(() => {
-    // Rough responsive sizing: shrink glyphs on big grids.
-    if (effective.cols >= 8) return 'text-[22px]'
-    if (effective.cols >= 6) return 'text-[26px]'
-    return 'text-[30px]'
-  }, [effective.cols])
+  const tap = useTap(select)
+  const isIntro = phase === 'intro'
+  const isPlay = phase === 'play'
+  // Kept between clock ticks: with up to 64 tiles this is by far the largest part of the screen.
+  const tiles = useMemo(
+    () =>
+      Array.from({ length: Math.ceil(round.cells.length / cols) }, (_, row) => (
+        <div key={row} role="row" className="contents">
+          {round.cells.slice(row * cols, (row + 1) * cols).map((cell, col) => {
+            const idx = row * cols + col
+            const isFound = found.has(cell.id)
+            const isWrong = wrong.has(cell.id)
+            const isMissed = missed.has(cell.id)
+            return (
+              <button
+                key={idx}
+                type="button"
+                data-idx={idx}
+                role="gridcell"
+                tabIndex={idx === focusIdx ? 0 : -1}
+                aria-label={isFound ? `${describeSym(cell.sym)}, found` : describeSym(cell.sym)}
+                aria-selected={isFound}
+                aria-disabled={!isPlay}
+                {...tap(cell.id)}
+                onFocus={() => setFocusIdx(idx)}
+                className={cn(
+                  'tile aspect-square',
+                  isFound && 'tile-correct scale-[0.97]',
+                  isWrong && 'tile-wrong',
+                  isMissed && 'border-amber-400/70 bg-amber-400/10',
+                  !isPlay && !isFound && !isMissed && 'cursor-default',
+                )}
+                style={{
+                  animation: isIntro ? undefined : `rise .4s var(--ease-out-expo) both`,
+                  animationDelay: `${(idx % cols) * 20 + Math.floor(idx / cols) * 25}ms`,
+                }}
+              >
+                <Glyph variant={cell.sym.variant} color={COLOR_HEX[cell.sym.color as PaletteColor]} size="72%" />
+                {isFound && (
+                  <span className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-emerald-400 text-ink-900 flex items-center justify-center animate-pop">
+                    <Check size={12} strokeWidth={3} />
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )),
+    [round, cols, found, wrong, missed, focusIdx, isIntro, isPlay, tap],
+  )
 
   return (
     <GameLayout
@@ -249,30 +299,35 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
         <div
           key={`${roundIndex}-${shifted}`}
           className={cn(
-            'glass rounded-2xl px-4 py-3 flex items-center justify-center gap-4 flex-wrap',
+            'glass rounded-2xl px-4 py-3 flex items-center justify-center gap-4 phone:px-3 phone:py-1 phone:gap-3 phone:min-h-14',
             shifted && 'border-amber-400/50 animate-[flashGreen_.6s_ease-out]',
           )}
           data-testid="target-banner"
         >
-          <span className="label flex items-center gap-1.5">
-            <Crosshair size={14} /> {instruction}
+          <span className="label flex items-center gap-1.5 phone:text-sm phone:font-bold phone:normal-case phone:tracking-normal phone:text-white phone:leading-tight">
+            <Crosshair size={14} className="shrink-0 phone:hidden" /> {instruction}
           </span>
           <div className="flex items-center gap-3">
             {activeTargets.map((t, i) => (
               <div key={i} className="flex items-center gap-2">
                 <div
                   className={cn(
-                    'size-12 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center animate-[ringPulse_1.6s_ease-out_infinite]',
+                    'size-12 rounded-xl bg-white/[0.08] border border-white/20 flex items-center justify-center animate-[ringPulse_1.6s_ease-out_3]',
                     round.mirrored && 'ring-1 ring-violet-400/50',
                   )}
                 >
                   <Glyph variant={t.variant} color={COLOR_HEX[t.color as PaletteColor]} size={34} title={describeSym(t)} />
                 </div>
-                <span className="text-sm text-ink-200 capitalize hidden sm:inline">{round.mode === 'odd-one-out' ? 'everything else' : describeSym(t)}</span>
+                <span className={cn('text-sm text-ink-200 capitalize leading-tight', activeTargets.length > 1 && 'phone:hidden')}>
+                  {round.mode === 'odd-one-out' ? 'everything else' : describeSym(t)}
+                </span>
               </div>
             ))}
           </div>
-          <span className="text-sm font-semibold text-cyan-300 tabular-nums">
+          <span
+            className="text-sm phone:text-lg phone:ml-auto font-semibold text-cyan-300 tabular-nums"
+            aria-label={`${found.size} of ${round.targetCount} found`}
+          >
             {found.size}/{round.targetCount}
           </span>
         </div>
@@ -287,54 +342,12 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
           aria-label="Symbol grid. Arrow keys move, Enter selects."
           onKeyDown={onKeyDown}
           className={cn(
-            'grid gap-1.5 sm:gap-2 mx-auto w-full transition-[filter,opacity] duration-300',
-            phase === 'intro' && 'blur-md opacity-20 pointer-events-none',
+            'tile-grid mx-auto w-full transition-[filter,opacity] duration-300',
+            isIntro && 'blur-md opacity-20 phone:blur-none phone:opacity-0 pointer-events-none',
           )}
-          style={{ gridTemplateColumns: `repeat(${effective.cols}, minmax(0, 1fr))`, maxWidth: boardWidth(effective.cols, effective.rows, 560) }}
+          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, maxWidth: boardWidth(cols, rows, 560) }}
         >
-          {Array.from({ length: Math.ceil(round.cells.length / effective.cols) }, (_, row) => (
-            <div key={row} role="row" className="contents">
-              {round.cells.slice(row * effective.cols, (row + 1) * effective.cols).map((cell, col) => {
-                const idx = row * effective.cols + col
-                const isFound = found.has(cell.id)
-                const isWrong = wrong.has(cell.id)
-                const isMissed = missed.has(cell.id)
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    data-idx={idx}
-                    role="gridcell"
-                    tabIndex={idx === focusIdx ? 0 : -1}
-                    aria-label={isFound ? `${describeSym(cell.sym)}, found` : describeSym(cell.sym)}
-                    aria-selected={isFound}
-                    aria-disabled={phase !== 'play'}
-                    onClick={(e) => select(cell.id, e.timeStamp)}
-                    onFocus={() => setFocusIdx(idx)}
-                    className={cn(
-                      'tile aspect-square',
-                      tileSize,
-                      isFound && 'tile-correct scale-[0.97]',
-                      isWrong && 'tile-wrong',
-                      isMissed && 'border-amber-400/70 bg-amber-400/10',
-                      phase !== 'play' && !isFound && !isMissed && 'cursor-default',
-                    )}
-                    style={{
-                      animation: phase === 'intro' ? undefined : `rise .4s var(--ease-out-expo) both`,
-                      animationDelay: `${(idx % effective.cols) * 20 + Math.floor(idx / effective.cols) * 25}ms`,
-                    }}
-                  >
-                    <Glyph variant={cell.sym.variant} color={COLOR_HEX[cell.sym.color as PaletteColor]} size="68%" />
-                    {isFound && (
-                      <span className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-emerald-400 text-ink-900 flex items-center justify-center animate-pop">
-                        <Check size={12} strokeWidth={3} />
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          ))}
+          {tiles}
         </div>
 
         {fog && phase === 'play' && (

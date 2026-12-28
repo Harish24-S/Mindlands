@@ -140,7 +140,7 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
       <div className={cn('card overflow-hidden', `accent-${game.accent}`)}>
         <div
           className={cn(
-            'relative overflow-hidden px-6 pt-8 pb-6 sm:px-10 text-center bg-gradient-to-b',
+            'relative overflow-hidden px-6 pt-8 pb-6 phone:px-4 phone:pt-4 phone:pb-4 sm:px-10 text-center bg-gradient-to-b',
             result.completed ? accent.gradient : 'from-ink-600 to-ink-700',
           )}
         >
@@ -158,47 +158,47 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
               {headline}
             </h1>
             {!isEndless && (
-              <div className="mt-5">
+              <div className="mt-5 phone:mt-1 [@media(max-height:560px)_and_(orientation:landscape)]:hidden">
                 <StarRow stars={record.stars} />
               </div>
             )}
-            <div className="mt-4">
-              <div className="label text-white/70">Final score</div>
-              <div className="font-display font-extrabold text-6xl sm:text-7xl text-white tabular-nums leading-none mt-1">
+            <div className="mt-4 phone:mt-1">
+              <div className="label text-white/70 phone:hidden">Final score</div>
+              <div className="font-display font-extrabold text-6xl sm:text-7xl phone:text-5xl text-white tabular-nums leading-none mt-1">
                 <CountUp value={result.score} duration={1200} delay={300} />
               </div>
-              {gap && <p className="mt-3 text-white/90 font-semibold">{gap}</p>}
+              {gap && <p className="mt-3 phone:mt-1.5 text-white/90 font-semibold">{gap}</p>}
               {record.beatBest ? (
                 <div
-                  className="mt-3 inline-flex items-center gap-1.5 chip border-amber-400/50 bg-amber-400/20 text-amber-200 animate-pop"
+                  className="mt-3 phone:mt-1.5 inline-flex items-center gap-1.5 chip border-amber-400/50 bg-amber-400/20 text-amber-200 animate-pop"
                   style={{ animationDelay: '900ms', animationFillMode: 'both' }}
                 >
                   <Sparkles size={13} /> New personal best, up {formatScore(result.score - record.previousBest)}
                 </div>
               ) : record.previousBest > 0 ? (
-                <div className="mt-3 text-sm text-white/80">Your best is {formatScore(record.previousBest)}</div>
+                <div className="mt-3 phone:mt-1.5 text-sm text-white/80">Your best is {formatScore(record.previousBest)}</div>
               ) : result.completed && !isEndless ? (
-                <div className="mt-3 text-sm text-white/80">First score on the board</div>
+                <div className="mt-3 phone:mt-1.5 text-sm text-white/80">First score on the board</div>
               ) : null}
             </div>
           </div>
         </div>
 
-        <div className="p-5 sm:p-8 grid gap-6">
+        <div className="p-5 sm:p-8 phone:p-4 grid grid-cols-[minmax(0,1fr)] gap-6 phone:gap-5">
           {/* Actions */}
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5 phone:[&>.btn-ghost]:col-span-2">
             {onNextQuestStep && result.completed && (
-              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onNextQuestStep}>
+              <button type="button" className="btn-primary col-span-2 min-h-14 text-lg" onClick={onNextQuestStep}>
                 Next quest step <ArrowRight size={20} />
               </button>
             )}
             {isQuest && questDone && (
-              <Link to="/quest" className="btn-primary sm:col-span-2 min-h-14 text-lg">
+              <Link to="/quest" className="btn-primary col-span-2 min-h-14 text-lg">
                 See your completed quest <ArrowRight size={20} />
               </Link>
             )}
             {onNext && result.completed && (
-              <button type="button" className="btn-arcade sm:col-span-2 min-h-[4.5rem] !justify-between px-5 sm:px-7 text-left" onClick={onNext}>
+              <button type="button" className="btn-arcade col-span-2 min-h-[4.5rem] !justify-between px-5 sm:px-7 text-left" onClick={onNext}>
                 <span className="flex items-center gap-3.5 min-w-0">
                   {record.unlockedNextLevel && (
                     <LockOpen size={26} className="unlock-pop shrink-0" style={{ animationDelay: '1.3s', animationFillMode: 'backwards' }} />
@@ -214,7 +214,7 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
               </button>
             )}
             {onEndless && (
-              <button type="button" className="btn-primary sm:col-span-2 min-h-14 text-lg" onClick={onEndless}>
+              <button type="button" className="btn-primary col-span-2 min-h-14 text-lg" onClick={onEndless}>
                 <InfinityIcon size={20} /> Play Endless
               </button>
             )}
@@ -230,7 +230,7 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                 <Repeat size={18} /> Replay same puzzle
               </button>
             )}
-            <Link to="/" className={cn('btn-ghost', onReplaySame && 'sm:col-span-2')}>
+            <Link to="/" className={cn('btn-ghost', onReplaySame && 'col-span-2')}>
               <Home size={18} /> Done, back to dashboard
             </Link>
           </div>
@@ -479,7 +479,7 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
             </div>
             <ShareButton data={cardData} />
           </div>
-          <p className="text-[11px] text-ink-400 text-center">
+          <p className="text-xs text-ink-400 text-center">
             <Award size={11} className="inline -mt-0.5 mr-1" />
             Scores are personal bests stored on this device — not a global leaderboard.
           </p>
@@ -529,7 +529,7 @@ function ScoreRing({ score, two, three }: { score: number; two: number; three: n
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="font-display font-extrabold text-2xl text-white tabular-nums">{Math.round(frac * 100)}%</span>
-        <span className="text-[10px] uppercase tracking-wider text-ink-300">of 3★ target</span>
+        <span className="text-xs uppercase tracking-wider text-ink-300">of 3★ target</span>
       </div>
     </div>
   )

@@ -1,12 +1,8 @@
 import { Grid3x3, ScanEye, Shapes, Shuffle } from 'lucide-react'
 import type { GameId } from '@/types'
-import { FocusFinderGame } from './focus-finder/components/FocusFinderGame'
 import { FOCUS_FINDER_LADDER, FOCUS_FINDER_LEVELS, getFocusFinderLevel } from './focus-finder/config'
-import { MemoryMatrixGame } from './memory-matrix/components/MemoryMatrixGame'
 import { getMemoryMatrixLevel, MEMORY_MATRIX_LADDER, MEMORY_MATRIX_LEVELS } from './memory-matrix/config'
-import { PatternPulseGame } from './pattern-pulse/components/PatternPulseGame'
 import { getPatternPulseLevel, PATTERN_PULSE_LADDER, PATTERN_PULSE_LEVELS } from './pattern-pulse/config'
-import { SwitchSprintGame } from './switch-sprint/components/SwitchSprintGame'
 import { getSwitchSprintLevel, SWITCH_SPRINT_LADDER, SWITCH_SPRINT_LEVELS } from './switch-sprint/config'
 import type { GameDefinition, LevelConfigBase } from './types'
 
@@ -42,7 +38,6 @@ export const GAMES: Record<GameId, AnyGame> = {
     levels: FOCUS_FINDER_LEVELS,
     getLevel: getFocusFinderLevel,
     ladder: FOCUS_FINDER_LADDER,
-    Component: FocusFinderGame,
   },
   'memory-matrix': {
     id: 'memory-matrix',
@@ -72,7 +67,6 @@ export const GAMES: Record<GameId, AnyGame> = {
     levels: MEMORY_MATRIX_LEVELS,
     getLevel: getMemoryMatrixLevel,
     ladder: MEMORY_MATRIX_LADDER,
-    Component: MemoryMatrixGame,
   },
   'pattern-pulse': {
     id: 'pattern-pulse',
@@ -102,7 +96,6 @@ export const GAMES: Record<GameId, AnyGame> = {
     levels: PATTERN_PULSE_LEVELS,
     getLevel: getPatternPulseLevel,
     ladder: PATTERN_PULSE_LADDER,
-    Component: PatternPulseGame,
   },
   'switch-sprint': {
     id: 'switch-sprint',
@@ -132,7 +125,6 @@ export const GAMES: Record<GameId, AnyGame> = {
     levels: SWITCH_SPRINT_LEVELS,
     getLevel: getSwitchSprintLevel,
     ladder: SWITCH_SPRINT_LADDER,
-    Component: SwitchSprintGame,
   },
 }
 

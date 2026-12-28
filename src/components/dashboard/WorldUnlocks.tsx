@@ -1,25 +1,26 @@
 import { Link } from 'react-router-dom'
 import { Check, Lock } from 'lucide-react'
+import { Fold } from '@/components/common/Fold'
 import { cn } from '@/lib/cn'
 import { useSave } from '@/lib/store'
-import { allWorlds, nextWorldUnlock } from '@/lib/worlds'
+import { allWorlds, locationsOpened, nextWorldUnlock } from '@/lib/worlds'
 import { GAMES } from '@/games/registry'
 
 /** Every world's four locations, and what opens next. */
 export function WorldUnlocks() {
   const save = useSave()
   return (
-    <section className="card p-5 sm:p-6" aria-labelledby="unlocks-title">
-      <h2 id="unlocks-title" className="font-display text-xl font-bold text-white mb-4">
-        Worlds
-      </h2>
+    <Fold id="worlds" title="Worlds" summary={`${locationsOpened(save)}/16 locations`}>
       <ul className="grid md:grid-cols-2 gap-x-8 gap-y-6">
         {allWorlds(save).map((w) => {
           const next = nextWorldUnlock(save, w.def.id)
           return (
             <li key={w.def.id} className={`accent-${GAMES[w.def.id].accent}`}>
               <div className="flex items-baseline justify-between gap-3">
-                <Link to={`/worlds/${w.def.id}`} className="font-display font-bold text-white hover:underline underline-offset-4 py-1 -my-1">
+                <Link
+                  to={`/worlds/${w.def.id}`}
+                  className="font-display font-bold text-white hover:underline underline-offset-4 inline-flex items-center min-h-11 -my-2"
+                >
                   {w.def.name}
                 </Link>
                 <span className="text-sm text-ink-200 tabular-nums">{w.completed}/12 levels</span>
@@ -55,6 +56,6 @@ export function WorldUnlocks() {
           )
         })}
       </ul>
-    </section>
+    </Fold>
   )
 }

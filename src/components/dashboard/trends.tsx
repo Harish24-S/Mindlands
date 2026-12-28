@@ -57,7 +57,7 @@ export function GameTrends({ className }: { className?: string }) {
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <div className="font-display font-semibold text-sm truncate">{g.name}</div>
-                <div className="text-[11px] text-ink-400 shrink-0 tabular-nums">
+                <div className="text-xs text-ink-400 shrink-0 tabular-nums">
                   {perf.sessions} session{perf.sessions === 1 ? '' : 's'}
                   {perf.avgAccuracy !== null && ` · ${Math.round(perf.avgAccuracy * 100)}% avg`}
                 </div>
@@ -85,7 +85,7 @@ export function GameTrends({ className }: { className?: string }) {
                     <span className="text-ink-400">Not played yet</span>
                   )}
                   {imp && imp.scoreDelta !== 0 && (
-                    <div className={cn('text-[11px]', imp.scoreDelta > 0 ? 'text-emerald-300/80' : 'text-ink-400')}>
+                    <div className={cn('text-xs', imp.scoreDelta > 0 ? 'text-emerald-300/80' : 'text-ink-400')}>
                       scores {imp.scoreDelta > 0 ? 'up' : 'down'} {Math.abs(Math.round(imp.scoreDelta * 100))}% relative to your bests
                     </div>
                   )}
@@ -113,14 +113,17 @@ export function PersonalBestList({ className }: { className?: string }) {
           <li key={b.gameId} className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
             <div className="min-w-0">
               <div className="font-display font-semibold text-sm truncate">{g.name}</div>
-              <div className="text-[11px] text-ink-400 truncate">
+              <div className="text-xs text-ink-400 truncate">
                 Level {b.level} · {loc.name} · {'★'.repeat(b.stars)}
                 {'☆'.repeat(3 - b.stars)}
               </div>
             </div>
             <Link
               to={`/play/${b.gameId}/${b.level}`}
-              className={cn('font-display font-extrabold text-lg tabular-nums hover:underline underline-offset-4', accent.text)}
+              className={cn(
+                'font-display font-extrabold text-lg tabular-nums hover:underline underline-offset-4 inline-flex items-center justify-end min-h-11 min-w-11 -my-1.5',
+                accent.text,
+              )}
             >
               {formatScore(b.score)}
             </Link>
@@ -156,9 +159,9 @@ export function RecentChallengeList({ className, limit = 6 }: { className?: stri
             </span>
             <div className="min-w-0 flex-1">
               <div className="font-display font-semibold text-sm truncate">{c.title}</div>
-              <div className="text-[11px] text-ink-400 truncate">{c.detail}</div>
+              <div className="text-xs text-ink-400 truncate">{c.detail}</div>
             </div>
-            <time className="text-[11px] text-ink-400 shrink-0" dateTime={c.at}>
+            <time className="text-xs text-ink-400 shrink-0" dateTime={c.at}>
               {new Date(c.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
             </time>
           </li>

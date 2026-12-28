@@ -21,7 +21,7 @@ export function AboutPage() {
             <ul className="space-y-2 text-sm">
               {GAME_LIST.map((g) => (
                 <li key={g.id}>
-                  <Link to={`/games/${g.slug}`} className="inline-block py-1 text-white hover:text-cyan-300 font-semibold">
+                  <Link to={`/games/${g.slug}`} className="inline-flex items-center min-h-8 phone:min-h-11 text-white hover:text-cyan-300 font-semibold">
                     {g.name}
                   </Link>
                   <div className="text-ink-400 text-xs">{g.category}</div>

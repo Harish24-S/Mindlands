@@ -3,6 +3,7 @@ import { Eye, Hand, Undo2 } from 'lucide-react'
 import { GameHud } from '@/components/games/GameHud'
 import { GameLayout, boardWidth } from '@/components/games/GameLayout'
 import { useAnnounce } from '@/components/games/session'
+import { useTap } from '@/hooks/useTap'
 import { useGameClock } from '@/hooks/useGameClock'
 import { playSound } from '@/lib/audio'
 import { burstTile } from '@/lib/fx'
@@ -214,6 +215,56 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
     gridRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${next}"]`)?.focus({ preventScroll: true })
   }
 
+  const tapProps = useTap(tap)
+  // Kept between clock ticks; only a change to the board redraws the tiles.
+  const tiles = useMemo(
+    () =>
+      Array.from({ length: config.gridSize }, (_, row) => (
+        <div key={row} role="row" className="contents">
+          {Array.from({ length: config.gridSize }, (_, col) => {
+            const i = row * config.gridSize + col
+            const isLit = (litIndex >= 0 && round.sequence[litIndex] === i) || (patternLit && round.sequence.includes(i))
+            const trailLit = config.trail && !isPattern && phase === 'show' && litIndex > 0 && round.sequence.slice(0, litIndex).includes(i)
+            const patternDone = isPattern && tapped.has(i) && phase === 'input'
+            const isTapped = lastTap?.id === i && phase === 'roundEnd'
+            const justTapped = !isPattern && step > 0 && lastTap?.id === i && phase === 'input'
+            const revealOrder = reveal ? reveal.map((v, idx) => (v === i ? idx + 1 : null)).filter((x): x is number => x !== null) : []
+            const noiseDelay = noiseTiles.get(i)
+            const noisy = phase === 'show' && noiseDelay !== undefined && !isLit
+            return (
+              <button
+                key={i}
+                type="button"
+                data-idx={i}
+                role="gridcell"
+                tabIndex={i === focusIdx ? 0 : -1}
+                aria-label={`Tile ${Math.floor(i / config.gridSize) + 1}-${(i % config.gridSize) + 1}${isLit ? ', lit' : ''}`}
+                aria-disabled={phase !== 'input'}
+                {...tapProps(i)}
+                onFocus={() => setFocusIdx(i)}
+                className={cn(
+                  'tile aspect-square',
+                  isLit && 'tile-lit',
+                  trailLit && 'border-cyan-400/30 bg-cyan-400/10',
+                  patternDone && 'tile-correct',
+                  fog && phase === 'input' && 'border-transparent bg-white/[0.02] hover:bg-white/[0.02]',
+                  justTapped && 'tile-tapped',
+                  isTapped && lastTap?.ok && 'tile-correct',
+                  isTapped && !lastTap?.ok && 'tile-wrong',
+                  phase !== 'input' && 'cursor-default',
+                  revealOrder.length > 0 && !isTapped && 'border-cyan-400/40 bg-cyan-400/10',
+                )}
+                style={noisy ? { animation: 'pulse-glow 0.9s ease-in-out infinite', animationDelay: `${noiseDelay}ms`, opacity: 0.75 } : undefined}
+              >
+                {revealOrder.length > 0 && <span className="font-display font-bold text-cyan-100 text-base tabular-nums">{revealOrder.join(',')}</span>}
+              </button>
+            )
+          })}
+        </div>
+      )),
+    [config, round, isPattern, phase, litIndex, patternLit, tapped, lastTap, step, reveal, noiseTiles, focusIdx, fog, tapProps],
+  )
+
   const statusText =
     phase === 'show'
       ? isPattern
@@ -259,7 +310,7 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
         />
       }
       info={
-        <div className="glass rounded-2xl px-4 py-3 flex items-center justify-between gap-3 min-h-[52px]">
+        <div className="glass rounded-2xl px-4 py-3 flex items-center justify-between gap-3 min-h-[52px] phone:px-3 phone:py-1 phone:min-h-14 phone:leading-tight">
           <div className="flex items-center gap-2 font-display font-semibold text-white">
             {phase === 'show' ? (
               <Eye size={18} className="text-cyan-400" />
@@ -281,13 +332,15 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
               )
             ) : (
               <>
-                <span className="text-white font-semibold">{round.length}</span> tiles
                 {phase === 'input' && (
                   <>
-                    {' '}
-                    · <span className="text-cyan-300 font-semibold">{step}</span> entered
+                    <span className="text-cyan-300 font-semibold phone:text-lg">{step}</span>
+                    <span className="phone:hidden"> entered of </span>
+                    <span className="hidden phone:inline">/</span>
                   </>
                 )}
+                <span className={cn('text-white font-semibold', phase === 'input' && 'phone:text-lg')}>{round.length}</span>
+                <span className={cn(phase === 'input' && 'phone:hidden')}> tiles</span>
               </>
             )}
           </div>
@@ -302,55 +355,10 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
           tabIndex={-1}
           aria-label="Memory grid. Arrow keys move, Enter taps."
           onKeyDown={onKeyDown}
-          className="grid gap-2 sm:gap-2.5 mx-auto w-full"
+          className="tile-grid is-roomy mx-auto w-full"
           style={{ gridTemplateColumns: `repeat(${config.gridSize}, minmax(0, 1fr))`, maxWidth: boardWidth(config.gridSize, config.gridSize, 460) }}
         >
-          {Array.from({ length: config.gridSize }, (_, row) => (
-            <div key={row} role="row" className="contents">
-              {Array.from({ length: config.gridSize }, (_, col) => {
-                const i = row * config.gridSize + col
-                const isLit = (litIndex >= 0 && round.sequence[litIndex] === i) || (patternLit && round.sequence.includes(i))
-                const trailLit = config.trail && !isPattern && phase === 'show' && litIndex > 0 && round.sequence.slice(0, litIndex).includes(i)
-                const patternDone = isPattern && tapped.has(i) && phase === 'input'
-                const isTapped = lastTap?.id === i && phase === 'roundEnd'
-                const justTapped = !isPattern && step > 0 && lastTap?.id === i && phase === 'input'
-                const revealOrder = reveal ? reveal.map((v, idx) => (v === i ? idx + 1 : null)).filter((x): x is number => x !== null) : []
-                const noiseDelay = noiseTiles.get(i)
-                const noisy = phase === 'show' && noiseDelay !== undefined && !isLit
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    data-idx={i}
-                    role="gridcell"
-                    tabIndex={i === focusIdx ? 0 : -1}
-                    aria-label={`Tile ${Math.floor(i / config.gridSize) + 1}-${(i % config.gridSize) + 1}${isLit ? ', lit' : ''}`}
-                    aria-disabled={phase !== 'input'}
-                    onClick={(e) => tap(i, e.timeStamp)}
-                    onFocus={() => setFocusIdx(i)}
-                    className={cn(
-                      'tile aspect-square',
-                      isLit && 'tile-lit',
-                      trailLit && 'border-cyan-400/30 bg-cyan-400/10',
-                      patternDone && 'tile-correct',
-                      fog && phase === 'input' && 'border-transparent bg-white/[0.02] hover:bg-white/[0.02]',
-                      justTapped && 'tile-tapped',
-                      isTapped && lastTap?.ok && 'tile-correct',
-                      isTapped && !lastTap?.ok && 'tile-wrong',
-                      phase !== 'input' && 'cursor-default',
-                      revealOrder.length > 0 && !isTapped && 'border-cyan-400/40 bg-cyan-400/10',
-                    )}
-                    style={noisy ? { animation: 'pulse-glow 0.9s ease-in-out infinite', animationDelay: `${noiseDelay}ms`, opacity: 0.75 } : undefined}
-                  >
-                    {isLit && <span className="absolute inset-2 rounded-xl bg-cyan-300/40 blur-md" aria-hidden="true" />}
-                    {revealOrder.length > 0 && (
-                      <span className="font-display font-bold text-cyan-200 text-sm sm:text-base tabular-nums">{revealOrder.join(',')}</span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          ))}
+          {tiles}
         </div>
 
         {phase === 'intro' && (

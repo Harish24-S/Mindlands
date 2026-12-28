@@ -34,23 +34,26 @@ export function HomePage() {
   const picks = recommend(save)
   const hero = picks[0]
   return (
-    <div className="grid gap-8 sm:gap-10 stagger">
+    <div className="grid gap-6 sm:gap-10 stagger">
       {/* Hero */}
       <section className="hero relative overflow-hidden rounded-[2rem]">
-        <HeroIslands className="relative h-[15.5rem] sm:h-[18rem] mx-auto w-full max-w-[26rem] mt-3 lg:absolute lg:right-4 xl:right-10 lg:top-1/2 lg:-translate-y-1/2 lg:mt-0 lg:h-[24rem] lg:w-[30rem] lg:max-w-none" />
-        <div className="relative p-6 pt-3 sm:p-10 lg:p-12 lg:pr-[32rem] lg:min-h-[27rem] flex flex-col justify-center pointer-events-none [&_a]:pointer-events-auto">
+        <HeroIslands className="relative h-[8.5rem] max-w-[14rem] mt-2 sm:h-[18rem] sm:max-w-[26rem] sm:mt-3 mx-auto w-full lg:absolute lg:right-4 xl:right-10 lg:top-1/2 lg:-translate-y-1/2 lg:mt-0 lg:h-[24rem] lg:w-[30rem] lg:max-w-none" />
+        <div className="relative p-5 pt-2 sm:p-10 lg:p-12 lg:pr-[32rem] lg:min-h-[27rem] flex flex-col justify-center pointer-events-none [&_a]:pointer-events-auto">
           {stage === 'new' ? <NewHero /> : <ReturningHero save={save} pick={hero} />}
         </div>
       </section>
 
       {stage === 'new' ? (
-        <ul className="grid sm:grid-cols-3 gap-3" aria-label="How Mindlands works">
+        <ul
+          className="grid sm:grid-cols-3 gap-3 phone:gap-0 phone:rounded-3xl phone:border phone:border-white/[0.08] phone:bg-ink-800/55"
+          aria-label="How Mindlands works"
+        >
           {[
             { t: 'Quick rounds', d: 'Most levels take about a minute. The rules appear right before you play.', icon: Play },
             { t: 'Tuned to you', d: 'Levels get harder when you do well and ease off when you need it.', icon: Gauge },
             { t: 'New every day', d: 'A five-minute quest and a daily puzzle, whenever you feel like one.', icon: CalendarDays },
           ].map((it) => (
-            <li key={it.t} className="card p-5 flex gap-4">
+            <li key={it.t} className="sm:rounded-3xl sm:border sm:border-white/[0.08] sm:bg-ink-800/55 p-5 phone:px-4 phone:py-3 flex gap-4">
               <span className="size-10 rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 text-white flex items-center justify-center shrink-0">
                 <it.icon size={18} />
               </span>
@@ -69,10 +72,10 @@ export function HomePage() {
             <ProfileCard />
           </section>
           <section aria-labelledby="picks-title">
-            <h2 id="picks-title" className="text-2xl sm:text-3xl font-extrabold text-white mb-4">
+            <h2 id="picks-title" className="text-xl sm:text-3xl font-extrabold text-white mb-3 sm:mb-4">
               Picked for you
             </h2>
-            <ul className="grid lg:grid-cols-3 gap-4">
+            <ul className="grid lg:grid-cols-3 gap-3 sm:gap-4 phone:[&>li:nth-child(3)]:hidden">
               {picks.slice(1, 4).map((p) => (
                 <li key={p.gameId}>
                   <PickCard pick={p} />
@@ -85,15 +88,15 @@ export function HomePage() {
 
       {/* Games */}
       <section>
-        <div className="flex items-end justify-between mb-4">
+        <div className="flex items-center justify-between mb-2 sm:mb-4">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white">{stage === 'new' ? 'Four games, four worlds' : 'Pick a world'}</h2>
+            <h2 className="text-xl sm:text-3xl font-extrabold text-white">{stage === 'new' ? 'Four games, four worlds' : 'Pick a world'}</h2>
           </div>
           <Link to="/worlds" className="btn-ghost text-sm">
             World map <ArrowRight size={16} />
           </Link>
         </div>
-        <div className="grid sm:grid-cols-2 gap-5 sm:gap-6">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6">
           {GAME_LIST.map((g) => (
             <GameCard key={g.id} game={g} />
           ))}
@@ -112,18 +115,18 @@ export function HomePage() {
       {stage === 'full' && (
         <section className="grid lg:grid-cols-3 gap-4 sm:gap-6">
           <WeeklyChart />
-          <div className="card p-5 sm:p-6 flex flex-col">
+          <div className="card p-5 sm:p-6 flex flex-col phone:hidden">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="font-display text-xl font-bold text-white">Personal bests</h2>
               </div>
-              <Link to="/progress" className="text-sm text-cyan-300 hover:underline underline-offset-4">
+              <Link to="/progress" className="link">
                 Details
               </Link>
             </div>
             <PersonalBests />
           </div>
-          <div className="card p-5 sm:p-6">
+          <div className="card p-5 sm:p-6 phone:hidden">
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h2 className="font-display text-xl font-bold text-white">Recent activity</h2>
@@ -144,7 +147,7 @@ export function HomePage() {
                 {Object.keys(save.achievements).length} of {ACHIEVEMENTS.length} unlocked
               </p>
             </div>
-            <Link to="/progress" className="text-sm text-cyan-300 hover:underline underline-offset-4">
+            <Link to="/progress" className="link">
               See all
             </Link>
           </div>
@@ -153,7 +156,7 @@ export function HomePage() {
       )}
 
       {/* Endless teaser + honesty note */}
-      <section className="grid md:grid-cols-2 gap-4">
+      <section className={cn('grid md:grid-cols-2 gap-4', stage !== 'new' && 'phone:hidden')}>
         <div className="card p-6 flex gap-4 items-start">
           <span className="size-11 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center text-white shrink-0">
             <InfinityIcon size={22} />
@@ -184,16 +187,16 @@ export function HomePage() {
   )
 }
 
-const TITLE = 'font-display text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-[1.02]'
+const TITLE = 'font-display text-3xl sm:text-5xl lg:text-6xl font-black text-white leading-[1.02]'
 
 function NewHero() {
   return (
     <>
       <h1 className={TITLE}>Your personal brain arcade.</h1>
-      <p className="text-ink-100 text-base sm:text-lg mt-4 max-w-lg">
+      <p className="text-ink-100 text-base sm:text-lg mt-2 sm:mt-4 max-w-lg">
         Four quick games for attention, memory, reasoning and task switching. Your first one takes about a minute.
       </p>
-      <div className="flex flex-wrap gap-3.5 mt-7">
+      <div className="flex flex-wrap gap-3.5 mt-5 sm:mt-7 phone:gap-2.5 phone:[&_a]:flex-auto phone:[&_a]:px-4 phone:[&_a]:text-base phone:[&_a]:whitespace-nowrap">
         <Link to="/play/focus-finder/1?warmup=1" className="btn-primary min-h-14 px-8 text-lg">
           <Play size={20} className="fill-white" /> Play now
         </Link>
@@ -201,7 +204,7 @@ function NewHero() {
           Look around
         </Link>
       </div>
-      <p className="text-sm text-ink-200 mt-7">Free, no sign-up. Your progress stays on your device.</p>
+      <p className="text-sm text-ink-200 mt-5 sm:mt-7">Free, no sign-up. Your progress stays on your device.</p>
     </>
   )
 }
@@ -216,19 +219,21 @@ function ReturningHero({ save, pick }: { save: SaveData; pick: Pick }) {
   const name = save.profile.name.split(' ')[0]
   const midQuest = quest && q.done > 0 && !q.complete && q.nextStep ? quest.steps[q.nextStep - 1] : null
   const heading = session ? `Nice playing, ${name}.` : away >= 2 ? `Good to see you, ${name}.` : `Ready, ${name}?`
-  const line = midQuest ? `You're ${q.done} of ${q.total} steps into today's quest. ${GAMES[midQuest.gameId].name} is next.` : `${pick.title}. ${pick.because}`
+  const line = midQuest
+    ? `You're ${q.done} of ${q.total} steps into today's quest. ${GAMES[midQuest.gameId].name} is next.`
+    : `${pick.title}${pick.title.endsWith('?') ? '' : '.'} ${pick.because}`
   return (
     <>
       <h1 className={TITLE}>{heading}</h1>
       {session ? (
-        <p className="text-ink-100 text-base sm:text-lg mt-4 max-w-lg">
+        <p className="text-ink-100 text-base sm:text-lg mt-2 sm:mt-4 max-w-lg">
           {session.plays} {session.plays === 1 ? 'round' : 'rounds'} and {formatScore(session.xp)} XP this session, all saved. Stop here, or keep going.
         </p>
       ) : away >= 2 ? (
-        <p className="text-ink-100 text-base sm:text-lg mt-4 max-w-lg">Everything is just where you left it.</p>
+        <p className="text-ink-100 text-base sm:text-lg mt-2 sm:mt-4 max-w-lg">Everything is just where you left it.</p>
       ) : null}
-      <p className={cn('text-base sm:text-lg max-w-lg', session || away >= 2 ? 'text-ink-200 mt-2' : 'text-ink-100 mt-4')}>{line}</p>
-      <div className="flex flex-wrap gap-3.5 mt-7">
+      <p className={cn('text-base sm:text-lg max-w-lg', session || away >= 2 ? 'text-ink-200 mt-1 sm:mt-2' : 'text-ink-100 mt-2 sm:mt-4')}>{line}</p>
+      <div className="flex flex-wrap gap-3.5 mt-5 sm:mt-7 phone:gap-2.5 phone:[&_a]:flex-auto phone:[&_a]:px-4 phone:[&_a]:text-base phone:[&_a]:whitespace-nowrap">
         {midQuest ? (
           <Link to={`/play/${midQuest.gameId}/quest?date=${today}&step=${q.nextStep}`} className="btn-primary min-h-14 px-8 text-lg">
             <Play size={20} className="fill-white" /> Continue quest

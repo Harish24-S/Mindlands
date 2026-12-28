@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { Award, Clock, Flame, Gamepad2, Star, Target } from 'lucide-react'
+import { Flame, Gamepad2, Star, Target } from 'lucide-react'
+import { Fold } from '@/components/common/Fold'
 import { ProgressBar } from '@/components/common/ProgressBar'
 import { AchievementGrid, HistoryList, PlayerLevelCard, StatTile, WeeklyChart } from '@/components/dashboard/widgets'
 import { WeeklyCard } from '@/components/dashboard/WeeklyCard'
@@ -30,14 +31,14 @@ export function ProgressPage() {
   const stars = totalStars(save)
 
   return (
-    <div className="grid gap-6 stagger">
+    <div className="grid gap-6 phone:gap-3 stagger">
       <header className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <div className="label">Progress & achievements</div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white">Your training log</h1>
           <p className="text-ink-300 mt-1 text-sm">Every number here comes from your actual plays, stored locally in this browser.</p>
         </div>
-        <Link to="/settings" className="btn-secondary text-sm">
+        <Link to="/settings" className="btn-secondary text-sm phone:hidden">
           Export / reset data
         </Link>
       </header>
@@ -70,8 +71,7 @@ export function ProgressPage() {
         <WeeklyChart />
       </div>
 
-      <section className="card p-5 sm:p-6">
-        <h2 className="font-display text-xl font-bold text-white mb-4">Each game</h2>
+      <Fold id="games" title="Each game" summary={`${cats.reduce((a, c) => a + c.levelsDone, 0)}/${LEVELS_PER_GAME * 4} levels`}>
         <div className="grid md:grid-cols-2 gap-3">
           {cats.map((c) => {
             const g = GAMES[c.gameId]
@@ -89,7 +89,7 @@ export function ProgressPage() {
                   </div>
                   <div className="text-right">
                     <div className="font-display font-bold text-white tabular-nums">{c.bestScore ? formatScore(c.bestScore) : '—'}</div>
-                    <div className="text-[10px] uppercase tracking-wider text-ink-400">Best</div>
+                    <div className="text-xs uppercase tracking-wider text-ink-400">Best</div>
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
@@ -121,7 +121,7 @@ export function ProgressPage() {
             )
           })}
         </div>
-      </section>
+      </Fold>
 
       <WorldUnlocks />
 
@@ -130,9 +130,7 @@ export function ProgressPage() {
           <WeeklyCard />
           <RemixCard />
         </div>
-        <div className="card p-5 sm:p-6">
-          <div className="label">Past weeks</div>
-          <h2 className="font-display text-lg font-bold text-white mb-3">Weekly challenges completed</h2>
+        <Fold id="past" title="Past weeks" summary={`${completedWeeks(save).length} finished`}>
           {completedWeeks(save).length ? (
             <ul className="grid gap-2">
               {completedWeeks(save)
@@ -140,7 +138,7 @@ export function ProgressPage() {
                 .map((w) => (
                   <li key={w.week} className="flex items-center justify-between gap-3 rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.05] px-3 py-2.5">
                     <span className="font-display font-semibold text-sm">{formatWeekRange(w.week)}</span>
-                    <span className="text-[11px] text-ink-300">{w.goals.map((g) => weeklyGoalTitle(g)).join(' · ')}</span>
+                    <span className="text-xs text-ink-300">{w.goals.map((g) => weeklyGoalTitle(g)).join(' · ')}</span>
                   </li>
                 ))}
             </ul>
@@ -151,32 +149,16 @@ export function ProgressPage() {
             <div className="label">Recently completed</div>
             <RecentChallengeList className="mt-2" limit={5} />
           </div>
-        </div>
+        </Fold>
       </section>
 
-      <section id="badges" className="card p-5 sm:p-6 scroll-mt-24">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <div className="label">Achievements</div>
-            <h2 className="font-display text-xl font-bold text-white">
-              {Object.keys(save.achievements).length} / {ACHIEVEMENTS.length} unlocked
-            </h2>
-          </div>
-          <Award className="text-amber-300" />
-        </div>
+      <Fold id="badges" title="Achievements" summary={`${Object.keys(save.achievements).length} of ${ACHIEVEMENTS.length}`}>
         <AchievementGrid />
-      </section>
+      </Fold>
 
-      <section className="card p-5 sm:p-6">
-        <div className="flex items-center justify-between mb-2">
-          <div>
-            <div className="label">Recent history</div>
-            <h2 className="font-display text-xl font-bold text-white">Last {Math.min(25, save.history.length)} games</h2>
-          </div>
-          <Clock className="text-ink-300" size={18} />
-        </div>
+      <Fold id="history" title="Recent games" summary={save.history.length ? `Last ${Math.min(25, save.history.length)}` : undefined}>
         <HistoryList entries={save.history.slice(0, 25)} />
-      </section>
+      </Fold>
     </div>
   )
 }

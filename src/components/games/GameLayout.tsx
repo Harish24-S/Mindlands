@@ -28,9 +28,9 @@ export function GameLayout({ hud, info, children, after }: Props) {
   )
 }
 
-/** Widest a square-tiled board can be and still fit the height left under the HUD. Tiles never drop below 40px. */
+/** Widest a square-tiled board can be and still fit the height left under the HUD. Tiles never drop below 26px. */
 export function boardWidth(cols: number, rows: number, maxPx: number): string {
-  return `min(100%, ${maxPx}px, max(${cols * 40}px, calc(var(--board-h) * ${(cols / rows).toFixed(4)})))`
+  return `min(100%, ${maxPx}px, max(${cols * 26}px, calc(var(--board-h) * ${(cols / rows).toFixed(4)})))`
 }
 
 /** Arrow keys walk along a row of answer buttons; the first press moves from the group onto the first answer. */

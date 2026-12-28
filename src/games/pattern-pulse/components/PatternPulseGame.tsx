@@ -5,6 +5,7 @@ import { GameLayout, onArrow } from '@/components/games/GameLayout'
 import { useAnnounce } from '@/components/games/session'
 import { Glyph } from '@/components/common/Glyph'
 import { useGameClock } from '@/hooks/useGameClock'
+import { useTap } from '@/hooks/useTap'
 import { useTimerWarning } from '@/hooks/useTimerWarning'
 import { playHit, playSound } from '@/lib/audio'
 import { burstTile } from '@/lib/fx'
@@ -20,10 +21,17 @@ type Phase = 'question' | 'feedback' | 'done'
 const FEEDBACK_OK_MS = 900
 const FEEDBACK_BAD_MS = 1700
 
-export function ItemView({ item, size = 56, className }: { item: Item; size?: number; className?: string }) {
+/** `fluid` sizes the item from its container (a sequence cell) instead of in pixels. */
+export function ItemView({ item, size = 56, fluid, className }: { item: Item; size?: number; fluid?: boolean; className?: string }) {
+  const px = (share: number) => (fluid ? `${(share * 66).toFixed(1)}cqw` : size * share)
   if (item.kind === 'number') {
+    // Long numbers shrink so that four digits still fit their cell.
+    const digits = String(item.value).length
     return (
-      <span className={cn('font-display font-bold tabular-nums text-white', className)} style={{ fontSize: size * 0.55 }}>
+      <span
+        className={cn('font-display font-bold tabular-nums text-white', className)}
+        style={{ fontSize: px(digits >= 4 ? 0.5 : digits === 3 ? 0.62 : 0.72) }}
+      >
         {item.value}
       </span>
     )
@@ -32,21 +40,22 @@ export function ItemView({ item, size = 56, className }: { item: Item; size?: nu
   const count = item.count ?? 1
   if (count > 1) {
     const cols = count <= 4 ? 2 : 3
-    const dot = Math.max(8, size / (cols + 1.6))
+    const share = 1 / (cols + 1.1)
+    const dot = px(share)
     return (
       <span
         className={cn('grid place-items-center', className)}
-        style={{ gridTemplateColumns: `repeat(${cols}, ${dot}px)`, gap: dot * 0.25 }}
+        style={{ gridTemplateColumns: `repeat(${cols}, ${fluid ? dot : `${dot}px`})`, gap: px(share * 0.25) }}
         role="img"
         aria-label={describeItem(item)}
       >
         {Array.from({ length: count }, (_, i) => (
-          <Glyph key={i} variant={item.shape} color={color} size={dot} />
+          <Glyph key={i} variant={item.shape} color={color} size="100%" />
         ))}
       </span>
     )
   }
-  return <Glyph variant={item.shape} color={color} size={size} rotate={item.rotate} className={className} title={describeItem(item)} />
+  return <Glyph variant={item.shape} color={color} size={fluid ? '66%' : size} rotate={item.rotate} className={className} title={describeItem(item)} />
 }
 
 export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, onRequestPause }: GameComponentProps<PatternPulseConfig>) {
@@ -166,6 +175,7 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
     return () => window.removeEventListener('keydown', onKey)
   }, [paused, phase, puzzle.options.length, resolve])
 
+  const tap = useTap((i: number) => resolve(i))
   const isMissingMiddle = puzzle.sequence[puzzle.sequence.length - 1] !== null
   const displaySeq = reverse ? puzzle.sequence.slice().reverse() : puzzle.sequence
   const fogged = fog && phase === 'question' && elapsed - phaseStart >= FOG_MS
@@ -193,11 +203,11 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
         />
       }
       after={
-        <div className="min-h-[52px]">
+        <div className="min-h-[52px] phone:min-h-[4.7rem]">
           {phase === 'feedback' && (
             <div
               className={cn(
-                'glass rounded-2xl px-4 py-3 text-sm sm:text-base animate-[slideDown_.3s_ease-out]',
+                'glass rounded-2xl px-4 py-3 text-base phone:text-sm phone:px-3 phone:py-2 phone:leading-snug animate-[slideDown_.3s_ease-out]',
                 lastOk ? 'border-emerald-400/30' : 'border-coral-400/30',
               )}
             >
@@ -210,9 +220,9 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
         </div>
       }
     >
-      <div className="flex flex-col gap-3 sm:gap-4">
-        <div className="glass rounded-3xl p-4 sm:p-6">
-          <div className="label text-center mb-3">
+      <div className="flex flex-col gap-4 phone:gap-2 phone:flex-1">
+        <div className="glass rounded-3xl p-6 phone:px-2.5 phone:py-3 phone:flex-1 phone:flex phone:flex-col phone:justify-center">
+          <div className="label text-center mb-3 phone:mb-4 phone:text-lg phone:font-display phone:font-bold phone:normal-case phone:tracking-normal phone:text-white">
             {prompt}
             {fog && phase === 'question' && !fogged && (
               <span className="ml-2 text-cyan-300 normal-case tracking-normal">
@@ -220,48 +230,43 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" role="list" aria-label="Pattern sequence">
+          <div className="seq" role="list" aria-label="Pattern sequence">
             {displaySeq.map((it, i) => (
-              <div key={`${qi}-${i}`} role="listitem" className="flex items-center gap-2 sm:gap-3">
-                <div
-                  className={cn(
-                    'seq-cell rounded-2xl flex items-center justify-center border transition-all',
-                    it === null
-                      ? phase === 'feedback'
-                        ? lastOk
-                          ? 'border-emerald-400/60 bg-emerald-400/10'
-                          : 'border-coral-400/60 bg-coral-400/10'
-                        : 'border-dashed border-cyan-400/60 bg-cyan-400/5 animate-[ringPulse_1.8s_ease-out_infinite]'
-                      : 'border-white/10 bg-white/[0.04]',
-                    fogged && it !== null && 'opacity-0 transition-opacity duration-700',
-                  )}
-                  style={{
-                    animation: it !== null ? `rise .45s var(--ease-out-expo) both` : undefined,
-                    animationDelay: it !== null ? `${i * 70}ms` : undefined,
-                  }}
-                  aria-label={it === null ? 'missing item' : describeItem(it)}
-                >
-                  {it === null ? (
-                    phase === 'feedback' ? (
-                      <ItemView item={puzzle.answer} size={44} />
-                    ) : (
-                      <span className="font-display text-3xl font-bold text-cyan-300">?</span>
-                    )
+              <div
+                key={`${qi}-${i}`}
+                role="listitem"
+                className={cn(
+                  'seq-cell rounded-2xl phone:rounded-xl flex items-center justify-center border',
+                  it === null
+                    ? phase === 'feedback'
+                      ? lastOk
+                        ? 'border-emerald-400/60 bg-emerald-400/10'
+                        : 'border-coral-400/60 bg-coral-400/10'
+                      : 'border-dashed border-cyan-400/60 bg-cyan-400/5 animate-[ringPulse_1.8s_ease-out_3]'
+                    : 'border-white/10 bg-white/[0.04]',
+                  fogged && it !== null && 'opacity-0 transition-opacity duration-700',
+                )}
+                style={{
+                  animation: it !== null ? `rise .45s var(--ease-out-expo) both` : undefined,
+                  animationDelay: it !== null ? `${i * 70}ms` : undefined,
+                }}
+                aria-label={it === null ? 'missing item' : describeItem(it)}
+              >
+                {it === null ? (
+                  phase === 'feedback' ? (
+                    <ItemView item={puzzle.answer} fluid />
                   ) : (
-                    <ItemView item={it} size={44} />
-                  )}
-                </div>
-                {i < puzzle.sequence.length - 1 && (
-                  <span className="seq-arrow text-ink-400 text-lg hidden sm:inline" aria-hidden="true">
-                    ›
-                  </span>
+                    <span className="font-display text-[50cqw] leading-none font-bold text-cyan-300">?</span>
+                  )
+                ) : (
+                  <ItemView item={it} fluid />
                 )}
               </div>
             ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3" role="group" aria-label="Answer choices" data-board tabIndex={-1} onKeyDown={onArrow}>
+        <div className="tile-grid is-roomy answers grid-cols-4" role="group" aria-label="Answer choices" data-board tabIndex={-1} onKeyDown={onArrow}>
           {puzzle.options.map((opt, i) => {
             const isAnswer = i === answerIdx
             const isChosen = chosen === i
@@ -272,16 +277,16 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
                 type="button"
                 data-idx={i}
                 aria-disabled={phase !== 'question'}
-                onClick={() => resolve(i)}
+                {...tap(i)}
                 aria-label={`Option ${i + 1}: ${describeItem(opt)}`}
                 className={cn(
-                  'tile min-h-[88px] sm:min-h-[104px] flex-col gap-1',
+                  'tile min-h-[104px] flex-col gap-1',
                   revealed && isAnswer && 'tile-correct',
                   revealed && isChosen && !isAnswer && 'tile-wrong',
                   revealed && !isAnswer && !isChosen && 'opacity-40',
                 )}
               >
-                <span className="absolute top-2 left-2.5 text-[11px] font-bold text-ink-400 tabular-nums">{i + 1}</span>
+                <span className="absolute top-2 left-2.5 text-xs font-bold text-ink-300 tabular-nums phone:hidden">{i + 1}</span>
                 {/* Keyed by puzzle so each new set of answers animates in; the button itself stays, and keeps focus. */}
                 <span key={qi} className="flex" style={{ animation: `rise .4s var(--ease-out-expo) backwards`, animationDelay: `${i * 60}ms` }}>
                   <ItemView item={opt} size={48} />

@@ -36,11 +36,10 @@ export function TimerRing({ fraction, seconds, size = 56, className, label = 'Ti
           strokeDashoffset={c * (1 - f)}
           style={{
             transition: 'stroke-dashoffset 120ms linear, stroke 300ms',
-            filter: urgent ? 'drop-shadow(0 0 6px #fb7185)' : 'drop-shadow(0 0 6px rgba(34,211,238,.6))',
           }}
         />
       </svg>
-      <span className={cn('absolute font-display font-bold tabular-nums', size >= 56 ? 'text-base' : 'text-xs', urgent && 'text-coral-400 animate-pulse')}>
+      <span className={cn('absolute font-display font-bold tabular-nums', size >= 44 ? 'text-base' : 'text-xs', urgent && 'text-coral-400 animate-pulse')}>
         {seconds}
       </span>
     </div>

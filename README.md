@@ -163,6 +163,21 @@ Every game runs inside `GameShell`, which owns all transitions; the four game co
 - **Screen readers:** one announcer per session. Games call `useAnnounce()`; don't add `aria-live` to HUD elements.
 - **A new game** should use `GameLayout`, put `data-board tabIndex={-1}` on its interaction area, and use the helpers above.
 
+## Phones and touch
+
+Built for phones first, portrait first; landscape works but is never required.
+
+- **`phone:` variant** (`index.css`): narrower than 640px, or shorter than 560px. Prefer it to `sm:` for anything about cramped screens.
+- **A session on a phone is one screen.** The site header, tab bar and game top bar go away and the stage fills `100svh`, so nothing moves when the address bar opens or closes. Pause holds Resume, Restart, How to play and Quit. Turning the phone pauses the game.
+- **`useTap`** handles touch on boards. `'up'` acts when the finger lifts inside the tile, so sliding off cancels; `'down'` acts on contact (Switch Sprint). Mouse, keyboard and assistive tech go through `click`. Gaps in a `.tile-grid` belong to the nearest tile.
+- **Zoom stays on.** Boards use `touch-action: pinch-zoom`: no panning, but pinch works.
+- **`Fold`** collapses secondary dashboard and progress sections to a title and one key fact. Desktop shows them open.
+- **Hover** styles go inside `@media (hover: hover)`; give every control an `:active` state too. Text is 12px or larger, fields 16px (smaller makes iOS zoom).
+- **Pages load on demand** (`lib/lazyPage.ts`); Home is in the main bundle. Import game components from `games/components.ts`, never from the registry, or every page downloads every game.
+- **State colours** for tiles (lit, right, wrong) sit outside the CSS components layer, or the `tile` utility overrides them.
+
+Checked in headless Chrome with touch emulation, at the height left with the address bar showing: 320, 360, 375, 390, 414 and 430 wide, landscape 568, 667 and 844, tablet 768 and desktop 1280. Not checked: Safari, Firefox or any physical phone. The densest Focus Finder grids (levels 9–12) go under 44px on narrow phones, down to 34.5px at 320; landscape goes down to 25px on 568×250.
+
 ## Visual language & motion
 
 - **Game colours:** put `accent-cyan | violet | coral | lime` on a container; everything inside reads `--a1` (light face), `--a2`, `--a3` (button lip), `--on-a` (text on it) and `--card`.

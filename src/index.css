@@ -3,6 +3,12 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Phones in either direction (see PHONE in useMediaQuery.ts). */
+@custom-variant phone {
+  @media (max-width: 639.98px), (max-height: 560px) {
+    @slot;
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Design tokens                                                       */
@@ -229,6 +235,10 @@
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    /* Focus and in-page links stop clear of the pinned header and bottom bar. */
+    scroll-padding-block: 5rem;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     /* clip, not hidden: hidden would make <body> a scroll container and break every sticky element */
@@ -248,6 +258,18 @@
     opacity: 0.05;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     mix-blend-mode: overlay;
+  }
+  /* Fixed, blended backgrounds are repainted on every scrolled frame. Phones get the same colours, standing still. */
+  @media (max-width: 639.98px), (max-height: 560px) {
+    body {
+      background-attachment: scroll;
+      background-repeat: no-repeat;
+      background-image:
+        radial-gradient(130% 24rem at 0% 0%, rgb(124 58 237 / 0.26), transparent 70%),
+        radial-gradient(110% 26rem at 100% 0%, rgb(6 182 212 / 0.17), transparent 70%);
+    }
+    body::before { display: none; }
+    .orb { display: none; }
   }
   #root { position: relative; z-index: 1; }
   h1, h2, h3, h4 {
@@ -301,8 +323,10 @@
 }
 @utility tile {
   @apply relative flex items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.04]
-    transition-all duration-200 select-none cursor-pointer;
+    select-none cursor-pointer;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  transition: transform .16s ease-out, background-color .16s ease-out, border-color .16s ease-out, opacity .2s;
+  -webkit-touch-callout: none;
 }
 
 /* ------------------------------------------------------------------ */
@@ -315,8 +339,10 @@
   .card-hover {
     @apply transition-all duration-300 hover:-translate-y-1 hover:border-white/[0.16] hover:bg-white/[0.06];
   }
-  .card-hover:hover {
-    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 30px 60px -24px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.04);
+  @media (hover: hover) {
+    .card-hover:hover {
+      box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 30px 60px -24px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.04);
+    }
   }
   .card-edge {
     position: relative;
@@ -348,10 +374,12 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 var(--lip) 0 0 var(--lip-color), 0 calc(var(--lip) + 8px) 20px -8px rgb(0 0 0 / 0.55);
     transition: transform .12s ease-out, box-shadow .12s ease-out, filter .2s, background-color .2s;
   }
-  .btn-primary:hover, .btn-coral:hover, .btn-arcade:hover, .btn-secondary:hover, .group:hover .btn-arcade {
-    --lip: 6px;
-    transform: translateY(-2px);
-    filter: brightness(1.08);
+  @media (hover: hover) {
+    .btn-primary:hover, .btn-coral:hover, .btn-arcade:hover, .btn-secondary:hover, .group:hover .btn-arcade {
+      --lip: 6px;
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
   }
   .btn-primary:active, .btn-coral:active, .btn-arcade:active, .btn-secondary:active, .group:active .btn-arcade {
     --lip: 1px;
@@ -385,8 +413,13 @@
     transform: translateX(-130%) skewX(-18deg);
     pointer-events: none;
   }
-  .btn-primary:hover::after, .btn-coral:hover::after, .btn-primary:focus-visible::after {
+  .btn-primary:focus-visible::after {
     animation: shine 0.9s ease-out;
+  }
+  @media (hover: hover) {
+    .btn-primary:hover::after, .btn-coral:hover::after {
+      animation: shine 0.9s ease-out;
+    }
   }
   .btn-secondary {
     @apply btn bg-ink-600 text-ink-100 hover:text-white;
@@ -400,6 +433,10 @@
     --lip-color: #9f1239;
     background-image: linear-gradient(180deg, #fb7185, #e11d62);
   }
+  /* Small links that stand alone, with a full-size touch area. */
+  .link {
+    @apply inline-flex items-center gap-1.5 min-h-11 text-sm font-medium text-cyan-300 underline-offset-4 hover:underline;
+  }
   .btn-icon {
     @apply inline-flex items-center justify-center size-11 rounded-xl text-ink-200 hover:text-white hover:bg-white/[0.08] transition-colors;
   }
@@ -407,7 +444,7 @@
     @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase border;
   }
   .label {
-    @apply text-[11px] uppercase tracking-[0.2em] text-ink-300 font-semibold;
+    @apply text-xs uppercase tracking-[0.14em] text-ink-300 font-semibold;
   }
   .neon {
     text-shadow: 0 0 18px rgb(34 211 238 / 0.55), 0 0 2px rgb(255 255 255 / 0.6);
@@ -418,7 +455,7 @@
   /* Ambient orbs: a radial gradient is a pre-blurred glow, so animating transform is compositor-only
      (a filter: blur() on a 500px element re-rasterises every frame and cost ~60ms/frame in testing). */
   .orb {
-    @apply fixed rounded-full pointer-events-none;
+    @apply phone:hidden fixed rounded-full pointer-events-none;
     z-index: 0;
     background: radial-gradient(circle at center, var(--orb-color) 0%, transparent 62%);
   }
@@ -445,7 +482,8 @@
     background: linear-gradient(90deg, var(--color-violet-400), var(--color-cyan-400));
     box-shadow: 0 0 10px rgb(34 211 238 / 0.8);
   }
-  /* Page-entry stagger: direct children rise in sequence */
+  /* Page-entry stagger: direct children rise in sequence. The page is one column no wider than the screen. */
+  .stagger { grid-template-columns: minmax(0, 1fr); }
   .stagger > * { animation: rise .55s var(--ease-out-expo) backwards; }
   .stagger > *:nth-child(1) { animation-delay: 0ms; }
   .stagger > *:nth-child(2) { animation-delay: 60ms; }
@@ -525,7 +563,9 @@
     transform: translateX(-120%) rotate(20deg);
     pointer-events: none;
   }
-  .sheen:hover::after { animation: sheen .9s ease-out; }
+  @media (hover: hover) {
+    .sheen:hover::after { animation: sheen .9s ease-out; }
+  }
 
   /* Focus & interaction states across all buttons/links */
   .btn-primary:focus-visible, .btn-secondary:focus-visible, .btn-coral:focus-visible, .btn-ghost:focus-visible, .btn-icon:focus-visible, .tile:focus-visible {
@@ -533,7 +573,9 @@
     box-shadow: 0 0 0 2px var(--color-ink-900), 0 0 0 4px var(--color-cyan-400), 0 0 24px -4px var(--color-cyan-400);
   }
   .btn-ghost:active, .btn-icon:active { transform: scale(0.94); }
-  .btn-icon:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+  @media (hover: hover) {
+    .btn-icon:hover { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+  }
 
   .segmented {
     background-image: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--segments) - 3px), rgb(7 11 26 / 0.9) calc(100% / var(--segments) - 3px) calc(100% / var(--segments)));
@@ -546,34 +588,20 @@
     background-size: 200% 100%;
     animation: shimmer 1.4s ease-out .5s 1 both; /* one sweep on arrival, then still */
   }
-  .tile:hover:not(:disabled, [aria-disabled='true']) {
-    @apply bg-white/[0.09] border-white/[0.2];
-    transform: translateY(-2px);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 10px 24px -12px rgb(34 211 238 / 0.45);
+  @media (hover: hover) {
+    .tile:hover:not(:disabled, [aria-disabled='true']) {
+      @apply bg-white/[0.09] border-white/[0.2];
+      transform: translateY(-2px);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 10px 24px -12px rgb(34 211 238 / 0.45);
+    }
   }
   .tile:active:not(:disabled, [aria-disabled='true']) { transform: scale(0.94); transition-duration: 80ms; }
   .tile:focus-visible { outline-offset: 2px; }
   /* Tiles stay focusable while input is closed (aria-disabled), so keyboard focus survives between rounds. */
   .tile[aria-disabled='true'] { cursor: default; }
-  .tile-tapped {
-    border-color: rgb(52 211 153 / 0.65);
-    background-color: rgb(52 211 153 / 0.14);
-    animation: tapFlash .32s ease-out;
-  }
-  .tile-correct {
-    @apply border-emerald-400/80 bg-emerald-400/20;
-    box-shadow: 0 0 0 1px rgb(52 211 153 / 0.5), 0 4px 0 0 rgb(6 95 70 / 0.9);
-    animation: tilePop .34s var(--ease-spring);
-  }
-  .tile-wrong {
-    @apply border-coral-400/70 bg-coral-400/15;
-    box-shadow: 0 0 0 1px rgb(251 113 133 / 0.35);
-    animation: var(--animate-shake);
-  }
-  .tile-lit {
-    @apply border-cyan-400/80 bg-cyan-400/25;
-    box-shadow: 0 0 0 1px rgb(34 211 238 / 0.5), 0 0 36px -2px rgb(34 211 238 / 0.9);
-    transform: scale(1.04);
+  /* Under 16px, iOS zooms the page when a text field gets focus. */
+  @media (max-width: 639.98px), (max-height: 560px) {
+    input:not([type='checkbox'], [type='range'], [type='file']) { font-size: max(1rem, 1em); }
   }
   .prose-bd {
     @apply text-ink-200 leading-relaxed;
@@ -589,20 +617,51 @@
   .scrollbar-none::-webkit-scrollbar { display: none; }
 }
 
+/* Tile states. Outside the layers on purpose: `tile` is a utility, so its resting colours would win over these. */
+.tile-tapped {
+  border-color: rgb(52 211 153 / 0.65);
+  background-color: rgb(52 211 153 / 0.14);
+  animation: tapFlash .32s ease-out;
+}
+.tile-correct {
+  @apply border-emerald-400/80 bg-emerald-400/20;
+  box-shadow: 0 0 0 1px rgb(52 211 153 / 0.5), 0 4px 0 0 rgb(6 95 70 / 0.9);
+  animation: tilePop .34s var(--ease-spring);
+}
+.tile-wrong {
+  @apply border-coral-400/70 bg-coral-400/15;
+  box-shadow: 0 0 0 1px rgb(251 113 133 / 0.35);
+  animation: var(--animate-shake);
+}
+.tile-lit {
+  border-color: #a5f3fc;
+  background-color: #22b8d6;
+  box-shadow: 0 0 0 2px rgb(165 243 252 / 0.55), 0 0 30px 0 rgb(34 211 238 / 0.8);
+  transform: scale(1.04);
+  transition-duration: 50ms; /* on at once, so short flashes read as flashes */
+}
+
 /* ------------------------------------------------------------------ */
 /* Game session layout                                                  */
 /* ------------------------------------------------------------------ */
 /* Headings and panels that receive focus from script are not controls, so they show no ring. */
 h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
 
-/* --board-h is the height left for the board once the header, top bar, HUD and instruction
-   are on screen. Boards size themselves from it (see boardWidth in GameLayout.tsx). */
+/* --board-h is the height left for the board once everything above it is on screen. Boards size themselves
+   from it (see boardWidth in GameLayout.tsx). It uses svh, the height with the browser's bars showing,
+   so nothing moves when the address bar slides in or out. */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
 .game-stage {
-  --board-h: calc(100svh - 340px);
+  --board-h: calc(100svh - 374px);
   position: relative;
   outline: none;
 }
-.game-layout, .game-side { display: flex; flex-direction: column; gap: 0.75rem; }
+.game-layout, .game-side { display: flex; flex-direction: column; gap: 1rem; }
 .game-board { min-width: 0; }
 .game-board [data-board] { outline: none; }
 /* Only for keyboard players: a ring round the whole board would be noise for touch and mouse. */
@@ -611,7 +670,18 @@ h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
   outline-offset: 6px;
   border-radius: 1rem;
 }
-.seq-cell { width: 3.5rem; height: 3.5rem; }
+/* Tiles: the gap belongs to the nearest tile, so there is no dead space between touch targets. */
+.tile-grid { --gap: 0.5rem; display: grid; gap: var(--gap); }
+.tile-grid > [role='row'] > .tile::before, .tile-grid > .tile::before { content: ''; position: absolute; inset: calc(var(--gap) / -2 - 1px); }
+/* A finger on the board plays; it never drags the page. Pinching to zoom still works, and so does
+   scrolling from anywhere else. */
+.game-stage [data-board], .game-stage [data-board] .tile { touch-action: pinch-zoom; }
+/* No pull-to-refresh or bounce in the middle of a round. */
+html:has(.game-stage) { overscroll-behavior: none; }
+
+/* Pattern Pulse: every item of a sequence on one line, as large as the width allows. */
+.seq { display: flex; justify-content: center; align-items: center; gap: 0.375rem; }
+.seq-cell { flex: 0 1 4.5rem; min-width: 0; aspect-ratio: 1; container-type: inline-size; }
 .cd-ring {
   --ring: clamp(6.5rem, 24svh, 12rem);
   width: var(--ring);
@@ -620,33 +690,41 @@ h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
 .cd-number { font-size: calc(var(--ring) * 0.6); line-height: 1; }
 .cd-number.cd-word { font-size: calc(var(--ring) * 0.27); }
 .intro-start {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, var(--safe-b));
   background: linear-gradient(to top, rgb(16 21 42 / 0.97) 70%, transparent);
 }
-@media (min-width: 640px) {
-  .game-stage { --board-h: calc(100svh - 374px); }
-  .game-layout, .game-side { gap: 1rem; }
-  .seq-cell { width: 4.5rem; height: 4.5rem; }
+
+/* Phones, either way up: the site header leaves during a session and the game takes the whole visible screen. */
+@media (max-width: 639.98px), (max-height: 560px) {
+  .in-session [data-site-header] { display: none; }
+  .in-session > main {
+    padding: calc(0.5rem + var(--safe-t)) calc(0.5rem + var(--safe-r)) calc(0.5rem + var(--safe-b)) calc(0.5rem + var(--safe-l));
+  }
+  .game-stage { --board-h: calc(100svh - 9.5rem - var(--safe-t) - var(--safe-b)); }
+  .game-layout, .game-side { gap: 0.5rem; }
+  .game-layout { min-height: calc(100svh - 1rem - var(--safe-t) - var(--safe-b)); }
+  .game-board { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .tile-grid { --gap: 0.25rem; }
+  .tile-grid.is-roomy { --gap: 0.375rem; }
+  .tile-grid .tile { border-radius: clamp(0.5rem, 3vw, 1rem); }
+  .answers .tile { min-height: clamp(3.75rem, 14svh, 7rem); }
+  /* Blurring what's behind a panel is the most expensive thing a budget phone can be asked to draw. */
+  .glass-strong { backdrop-filter: none; -webkit-backdrop-filter: none; background-color: rgb(16 22 46 / 0.97); }
 }
-/* Short screens: the site header scrolls away during a game so the board gets the height. */
-@media (max-height: 560px) {
-  .in-session [data-site-header] { position: static; }
-  .game-stage { --board-h: calc(100svh - 210px); min-height: calc(100svh - 16px); }
+@media (max-width: 539.98px), (max-width: 639.98px) and (min-height: 560.02px) {
+  .answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* A phone on its side: HUD and instruction beside the board. */
-@media (max-height: 560px) and (min-width: 640px) {
+@media (max-height: 560px) and (min-width: 540px) {
   .in-session .game-session { max-width: 60rem; }
-  .game-stage { --board-h: calc(100svh - 28px); }
+  .game-stage { --board-h: calc(100svh - 1.25rem - var(--safe-t) - var(--safe-b)); }
   .game-layout {
     display: grid;
-    grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+    grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-    gap: 0.75rem 1rem;
-    align-items: start;
+    gap: 0.5rem 0.75rem;
   }
-  .seq-cell { width: 3rem; height: 3rem; }
-  .seq-arrow { display: none; }
-  .game-side { grid-column: 1; grid-row: 1; gap: 0.75rem; }
+  .game-side { grid-column: 1; grid-row: 1; }
   .game-after { grid-column: 1; grid-row: 2; }
   .game-board { grid-column: 2; grid-row: 1 / span 2; }
 }
@@ -669,11 +747,15 @@ h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
   box-shadow: 0 0 0 1.5px var(--card-line), 0 6px 0 1.5px color-mix(in srgb, var(--card) 45%, #03050c), 0 24px 40px -24px rgb(0 0 0 / 0.8);
   transition: transform .22s var(--ease-out-expo), box-shadow .22s var(--ease-out-expo);
 }
-.game-card:hover { transform: translateY(-5px); box-shadow: 0 0 0 1.5px var(--a2), 0 11px 0 1.5px color-mix(in srgb, var(--card) 45%, #03050c), 0 34px 50px -24px rgb(0 0 0 / 0.9); }
+@media (hover: hover) {
+  .game-card:hover { transform: translateY(-5px); box-shadow: 0 0 0 1.5px var(--a2), 0 11px 0 1.5px color-mix(in srgb, var(--card) 45%, #03050c), 0 34px 50px -24px rgb(0 0 0 / 0.9); }
+}
 .game-card:active { transform: translateY(4px); box-shadow: 0 0 0 1.5px var(--a2), 0 2px 0 1.5px color-mix(in srgb, var(--card) 45%, #03050c); transition-duration: .05s; }
 .game-card:focus-visible { outline: 3px solid var(--color-cyan-400); outline-offset: 5px; border-radius: 1.75rem; }
 .game-card-scene { transition: transform .6s var(--ease-out-expo); }
-.game-card:hover .game-card-scene { transform: scale(1.05); }
+@media (hover: hover) {
+  .game-card:hover .game-card-scene { transform: scale(1.05); }
+}
 .game-icon {
   display: inline-flex;
   align-items: center;
@@ -726,7 +808,9 @@ h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
   transition: transform .35s ease-out;
 }
 .isle a { display: block; transition: transform .3s var(--ease-spring); }
-.isle a:hover { transform: translateY(-10px) scale(1.05); }
+@media (hover: hover) {
+  .isle a:hover { transform: translateY(-10px) scale(1.05); }
+}
 .isle a:active { transform: scale(0.97); }
 .isle svg { animation: isleBob 7s ease-in-out var(--delay) infinite; }
 @keyframes isleBob { 50% { transform: translateY(-8px); } }
@@ -749,7 +833,9 @@ h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
 /* Sliding nav marker */
 .nav-marker { position: absolute; left: 0; top: 0; height: 100%; border-radius: 0.85rem; background: rgb(255 255 255 / 0.1); transition: transform .35s var(--ease-out-expo), width .35s var(--ease-out-expo), opacity .2s; }
 .nav-link svg { transition: transform .25s var(--ease-spring); }
-.nav-link:hover svg { transform: translateY(-2px) scale(1.12); }
+@media (hover: hover) {
+  .nav-link:hover svg { transform: translateY(-2px) scale(1.12); }
+}
 
 /* Combo call-out, results stars, unlock */
 .combo-call { animation: comboCall 1.1s ease-out both; }
@@ -773,12 +859,14 @@ h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 4px 0 0 #080d1c;
   transition: transform .16s ease-out, box-shadow .16s ease-out, background-color .2s;
 }
-.level-tile:hover { transform: translateY(-3px); background: var(--color-ink-600); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 7px 0 0 #080d1c; }
+@media (hover: hover) {
+  .level-tile:hover { transform: translateY(-3px); background: var(--color-ink-600); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 7px 0 0 #080d1c; }
+}
 .level-tile:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 0 0 #080d1c; transition-duration: .04s; }
 .level-tile.is-next { background: var(--card); box-shadow: inset 0 0 0 2px var(--a1), 0 4px 0 0 #080d1c; }
 
 .scene-header { mask-image: linear-gradient(to bottom, #000 45%, transparent); }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .scene-header { mask-image: linear-gradient(to right, transparent, #000 45%); }
 }
 
@@ -786,6 +874,10 @@ h1[tabindex='-1']:focus-visible, #main:focus-visible { outline: none; }
 .daily-card { container-type: inline-size; }
 .daily-scene { position: absolute; inset: 0 0 auto; height: 12rem; mask-image: linear-gradient(to bottom, #000 50%, transparent); }
 .daily-body { position: relative; padding-top: 8.75rem; }
+@container (max-width: 30rem) {
+  .daily-scene { height: 8rem; }
+  .daily-body { padding-top: 4.75rem; }
+}
 @container (min-width: 48rem) {
   .daily-scene { inset: 0 0 0 auto; height: auto; width: 34rem; mask-image: linear-gradient(to right, transparent, #000 45%); }
   .daily-body { padding-top: 3rem; }

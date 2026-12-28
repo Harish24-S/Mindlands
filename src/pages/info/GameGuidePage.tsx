@@ -142,7 +142,7 @@ export function GameGuidePage() {
             <ul className="text-sm space-y-1.5">
               {GAME_LIST.filter((g) => g.id !== game.id).map((g) => (
                 <li key={g.id}>
-                  <Link to={`/games/${g.slug}`} className="inline-block py-1 text-white hover:text-cyan-300">
+                  <Link to={`/games/${g.slug}`} className="inline-flex items-center min-h-8 phone:min-h-11 text-white hover:text-cyan-300">
                     {g.name}
                   </Link>
                 </li>
@@ -174,14 +174,14 @@ export function GameGuidePage() {
 
       <h2>The twelve levels</h2>
       <p>Difficulty is configuration-driven: each level changes a few parameters rather than inventing new rules. Here is exactly what changes.</p>
-      <div className="not-prose overflow-x-auto -mx-1 rounded-xl" tabIndex={0} role="region" aria-label={`${game.name} level table`}>
-        <table className="w-full text-sm min-w-[520px]">
+      <div className="not-prose -mx-1">
+        <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wider text-ink-400">
               <th className="py-2 px-2">Lv</th>
-              <th className="py-2 px-2">Tier</th>
+              <th className="py-2 px-2 phone:hidden">Tier</th>
               <th className="py-2 px-2">Name</th>
-              <th className="py-2 px-2">What changes</th>
+              <th className="py-2 px-2 phone:hidden">What changes</th>
               <th className="py-2 px-2 text-right">3★ target</th>
             </tr>
           </thead>
@@ -189,11 +189,14 @@ export function GameGuidePage() {
             {game.levels.map((l: { level: number; tier: keyof typeof TIER_COLORS; name: string; summary: string; targetScore: number }) => (
               <tr key={l.level} className="border-t border-white/[0.06]">
                 <td className="py-2 px-2 font-display font-bold text-white">{l.level}</td>
-                <td className="py-2 px-2">
-                  <span className={cn('chip text-[10px]', TIER_COLORS[l.tier])}>{l.tier}</span>
+                <td className="py-2 px-2 phone:hidden">
+                  <span className={cn('chip text-xs', TIER_COLORS[l.tier])}>{l.tier}</span>
                 </td>
-                <td className="py-2 px-2 text-white">{l.name}</td>
-                <td className="py-2 px-2 text-ink-300">{l.summary}</td>
+                <td className="py-2 px-2 text-white">
+                  {l.name}
+                  <span className="hidden phone:block text-ink-200 mt-0.5">{l.summary}</span>
+                </td>
+                <td className="py-2 px-2 text-ink-300 phone:hidden">{l.summary}</td>
                 <td className="py-2 px-2 text-right tabular-nums text-amber-300">{formatScore(l.targetScore)}</td>
               </tr>
             ))}

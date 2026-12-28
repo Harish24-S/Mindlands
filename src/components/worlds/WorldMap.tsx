@@ -137,17 +137,18 @@ export function WorldMap({ world, suggested, href }: Props) {
                   stroke={locked ? 'rgba(255,255,255,0.12)' : h1}
                   strokeOpacity={locked ? 1 : 0.6}
                 />
-                <text x="12" y="17" fill="white" fontSize="12.5" fontWeight="700" fontFamily="Outfit Variable, Inter, sans-serif" opacity={locked ? 0.6 : 1}>
+                {/* Name only, large enough to read on a small phone; its status is in the list beside the map. */}
+                <text
+                  x="84"
+                  y="27"
+                  textAnchor="middle"
+                  fill="white"
+                  fontSize="17"
+                  fontWeight="700"
+                  fontFamily="Outfit Variable, Inter, sans-serif"
+                  opacity={locked ? 0.7 : 1}
+                >
                   {l.def.name}
-                </text>
-                <text x="12" y="32" fill="white" fontSize="9.5" fontWeight="600" opacity="0.5" fontFamily="Inter Variable, Inter, sans-serif">
-                  {locked
-                    ? `OPENS AFTER LEVEL ${l.def.from - 1}`
-                    : l.state === 'mastered'
-                      ? 'MASTERED · 9★'
-                      : l.state === 'cleared'
-                        ? `CLEARED · ${l.stars}★`
-                        : `LEVELS ${l.def.from}–${l.def.to} · ${l.stars}★`}
                 </text>
               </g>
             </g>
@@ -176,7 +177,7 @@ export function WorldMap({ world, suggested, href }: Props) {
                   !lv.unlocked && 'bg-ink-800/90 border-white/10 text-ink-400',
                   lv.unlocked && !lv.completed && 'bg-ink-800 border-white/30 text-white group-hover:scale-110',
                   lv.completed && 'text-white group-hover:scale-110',
-                  isNext && 'ring-4 ring-white/15',
+                  isNext && 'ring-4 ring-white/15 phone:ring-cyan-300',
                 )}
                 style={
                   lv.completed
@@ -209,8 +210,8 @@ export function WorldMap({ world, suggested, href }: Props) {
                   >
                     {node}
                     {isNext && (
-                      <span className="absolute left-1/2 -translate-x-1/2 top-[calc(100%+18px)]">
-                        <span className="block whitespace-nowrap chip bg-white text-ink-900 border-transparent text-[10px] font-extrabold">UP NEXT</span>
+                      <span className="phone:hidden absolute left-1/2 -translate-x-1/2 top-[calc(100%+18px)]">
+                        <span className="block whitespace-nowrap chip bg-white text-ink-900 border-transparent text-xs font-extrabold">UP NEXT</span>
                       </span>
                     )}
                   </Link>

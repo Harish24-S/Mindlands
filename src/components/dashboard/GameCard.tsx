@@ -12,7 +12,7 @@ import { GameScene } from './GameScene'
 /** Twelve stops: gold for three stars, filled for cleared, ringed for where you are. */
 function LevelTrack({ stars, current }: { stars: (number | null)[]; current: number }) {
   return (
-    <div className="flex items-center gap-1" aria-hidden="true">
+    <div className="flex items-center gap-1 phone:gap-0.5" aria-hidden="true">
       {stars.map((s, i) => (
         <span
           key={i}
@@ -63,28 +63,28 @@ export function GameCard({ game, headingLevel = 3 }: { game: GameDefinition<any>
       className={cn('game-card scene-host group', `accent-${game.accent}`)}
       aria-label={`${game.name}: ${game.category}. ${tierForLevel(rec.level)}, level ${rec.level}. ${done} of ${LEVELS_PER_GAME} levels complete.${best ? ` Best score ${formatScore(best)}.` : ''}`}
     >
-      <div className="relative h-36 sm:h-40 overflow-hidden rounded-t-[inherit]">
+      <div className="relative h-20 sm:h-40 overflow-hidden rounded-t-[inherit]">
         <GameScene gameId={game.id} className="game-card-scene" />
         <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[var(--card)] to-transparent" aria-hidden="true" />
-        <span className="absolute top-3 left-3 rounded-full bg-ink-950/60 px-2.5 py-1 text-xs font-bold text-white flex items-center gap-1 tabular-nums">
+        <span className="absolute top-3 left-3 phone:top-2 phone:left-2 rounded-full bg-ink-950/60 px-2.5 py-1 text-xs font-bold text-white flex items-center gap-1 tabular-nums">
           <Star size={13} className="text-amber-400 fill-amber-400" /> {gameStars(save, game.id)}/{LEVELS_PER_GAME * 3}
         </span>
       </div>
 
-      <div className="relative px-5 pb-5 -mt-7 flex flex-col flex-1">
-        <div className="flex items-end gap-3">
-          <span className="game-icon size-14">
+      <div className="relative px-5 pb-5 -mt-7 phone:px-3 phone:pb-3 phone:-mt-4 flex flex-col flex-1">
+        <div className="flex items-end gap-3 phone:flex-col phone:items-start phone:gap-2">
+          <span className="game-icon size-14 phone:size-10 phone:rounded-xl phone:[&>svg]:size-5">
             <Icon size={27} strokeWidth={2.2} />
           </span>
           <div className="min-w-0 pb-0.5">
-            <Heading className="font-display text-2xl font-extrabold text-white leading-none">{game.name}</Heading>
+            <Heading className="font-display text-2xl phone:text-base font-extrabold text-white leading-none">{game.name}</Heading>
           </div>
         </div>
-        <p className="text-sm text-ink-200 mt-3">{game.tagline}</p>
+        <p className="text-sm text-ink-200 mt-3 phone:hidden">{game.tagline}</p>
 
-        <div className="mt-4">
+        <div className="mt-4 phone:mt-2">
           <LevelTrack stars={levels} current={endless ? 0 : rec.level} />
-          <div className="mt-2.5 flex items-center justify-between gap-3 text-sm">
+          <div className="mt-2.5 phone:hidden flex items-center justify-between gap-3 text-sm">
             <DifficultyMeter level={rec.level} />
             <span className="text-ink-200 tabular-nums">
               {done}/{LEVELS_PER_GAME} levels
@@ -92,8 +92,8 @@ export function GameCard({ game, headingLevel = 3 }: { game: GameDefinition<any>
           </div>
         </div>
 
-        <div className="mt-auto pt-4 flex items-center justify-between gap-3">
-          <div className="text-sm min-w-0">
+        <div className="mt-auto pt-4 phone:pt-2.5 flex items-center justify-between gap-3">
+          <div className="text-sm min-w-0 phone:hidden">
             {best ? (
               <span className="flex items-center gap-1.5 text-ink-200">
                 <Trophy size={15} className="text-amber-400 shrink-0" />
@@ -114,7 +114,7 @@ export function GameCard({ game, headingLevel = 3 }: { game: GameDefinition<any>
               )
             )}
           </div>
-          <span className="btn-arcade px-5">
+          <span className="btn-arcade px-5 phone:w-full phone:px-2">
             <Play size={16} className="fill-current" /> {done === 0 ? 'Play' : endless ? 'Continue' : `Level ${rec.level}`}
           </span>
         </div>

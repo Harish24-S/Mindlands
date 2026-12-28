@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ProgressBar } from '@/components/common/ProgressBar'
 import { Stars } from '@/components/common/Stars'
@@ -5,6 +6,7 @@ import { AchievementBadge } from '@/components/progression/AchievementBadge'
 import { ShareButton } from '@/components/common/ShareButton'
 import { ACHIEVEMENTS } from '@/lib/achievements'
 import { achievementProgress, closestAchievements } from '@/lib/achievementProgress'
+import { PHONE, useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/cn'
 import { weeklySummary } from '@/lib/progression'
 import { formatScore, nextTitle, playerLevelFromXp } from '@/lib/scoring'
@@ -26,7 +28,7 @@ export function StatTile({
   icon?: React.ReactNode
 }) {
   return (
-    <div className="card p-4 sm:p-5">
+    <div className="card p-4 sm:p-5 phone:rounded-2xl phone:p-3">
       <div className="flex items-center justify-between">
         <span className="label">{label}</span>
         {icon}
@@ -82,15 +84,15 @@ export function PlayerLevelCard() {
       <div className="relative mt-4 grid grid-cols-3 gap-2 text-center text-xs">
         <div className="rounded-xl bg-white/[0.04] py-2">
           <div className="font-display font-bold text-white text-base tabular-nums">{formatScore(save.stats.totalXp)}</div>
-          <div className="text-ink-400 uppercase tracking-wider text-[10px]">Total XP</div>
+          <div className="text-ink-400 uppercase tracking-wider text-xs">Total XP</div>
         </div>
         <div className="rounded-xl bg-white/[0.04] py-2">
           <div className="font-display font-bold text-white text-base tabular-nums">{save.stats.gamesCompleted}</div>
-          <div className="text-ink-400 uppercase tracking-wider text-[10px]">Completed</div>
+          <div className="text-ink-400 uppercase tracking-wider text-xs">Completed</div>
         </div>
         <div className="rounded-xl bg-white/[0.04] py-2">
           <div className="font-display font-bold text-white text-base tabular-nums">{save.stats.daysPlayed}</div>
-          <div className="text-ink-400 uppercase tracking-wider text-[10px]">Days played</div>
+          <div className="text-ink-400 uppercase tracking-wider text-xs">Days played</div>
         </div>
       </div>
     </div>
@@ -102,7 +104,7 @@ export function WeeklyChart() {
   const w = weeklySummary(save)
   const max = Math.max(1, ...w.days.map((d) => d.xp))
   return (
-    <div className="card p-5 sm:p-6 flex flex-col">
+    <div className="card p-4 sm:p-6 flex flex-col">
       <div className="flex items-center justify-between">
         <div>
           <div className="label">Last 7 days</div>
@@ -121,7 +123,7 @@ export function WeeklyChart() {
         </div>
       </div>
       <div
-        className="mt-5 grid grid-cols-7 gap-2 items-end flex-1 min-h-36"
+        className="mt-5 grid grid-cols-7 gap-2 items-end flex-1 min-h-36 phone:min-h-24"
         role="img"
         aria-label={`XP per day over the last 7 days: ${w.days.map((d) => `${d.label} ${d.xp}`).join(', ')}`}
       >
@@ -136,7 +138,7 @@ export function WeeklyChart() {
                 style={{ height: `${Math.max(d.active ? 12 : 4, (d.xp / max) * 100)}%`, animationDelay: `${i * 60}ms` }}
               />
             </div>
-            <span className={cn('text-[11px] font-semibold', i === 6 ? 'text-amber-300' : 'text-ink-300')}>{d.label}</span>
+            <span className={cn('text-xs font-semibold', i === 6 ? 'text-amber-300' : 'text-ink-300')}>{d.label}</span>
           </div>
         ))}
       </div>
@@ -146,67 +148,81 @@ export function WeeklyChart() {
 
 export function AchievementGrid({ limit, showLocked = true }: { limit?: number; showLocked?: boolean }) {
   const save = useSave()
-  const list = ACHIEVEMENTS.filter((a) => showLocked || save.achievements[a.id])
-    .sort((a, b) => Number(Boolean(save.achievements[b.id])) - Number(Boolean(save.achievements[a.id])))
-    .slice(0, limit)
+  const phone = useMediaQuery(PHONE)
+  const [all, setAll] = useState(false)
+  const share = (id: string) => {
+    const p = achievementProgress(save, id)
+    return save.achievements[id] ? 2 : p ? p.value / p.target : 0
+  }
+  const ranked = ACHIEVEMENTS.filter((a) => showLocked || save.achievements[a.id]).sort((a, b) => share(b.id) - share(a.id))
+  const owned = Object.keys(save.achievements).length
+  // On a phone: the badges you have, then the closest three.
+  const list = ranked.slice(0, limit ?? (phone && !all ? owned + 3 : undefined))
   return (
-    <ul className={cn('grid gap-2.5', limit ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3')} aria-label="Achievements">
-      {list.map((a) => {
-        const at = save.achievements[a.id]
-        const prog = at ? null : achievementProgress(save, a.id)
-        return (
-          <li
-            key={a.id}
-            className={cn(
-              'rounded-2xl border p-3 flex items-center gap-3 transition-colors',
-              at
-                ? 'border-amber-400/30 bg-gradient-to-br from-amber-400/[0.09] to-transparent hover:border-amber-400/50'
-                : 'border-white/[0.06] bg-white/[0.02]',
-            )}
-            title={at ? `Unlocked ${new Date(at).toLocaleDateString()}` : 'Locked'}
-          >
-            <AchievementBadge id={a.id} unlocked={Boolean(at)} size={48} />
-            <div className="min-w-0 flex-1">
-              <div className={cn('font-display font-semibold text-sm leading-tight', at ? 'text-white' : 'text-ink-200')}>{a.name}</div>
-              <div className="text-xs text-ink-300 mt-0.5 leading-snug">{a.description}</div>
-              {prog && prog.value > 0 && (
-                <div className="mt-2 flex items-center gap-2">
-                  <ProgressBar value={prog.value / prog.target} size="sm" color="amber" label={`${a.name}: ${prog.value} of ${prog.target}`} />
-                  <span className="text-xs text-ink-200 tabular-nums">
-                    {formatScore(prog.value)}/{formatScore(prog.target)}
-                  </span>
-                </div>
+    <>
+      <ul className={cn('grid gap-2.5', limit ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3')} aria-label="Achievements">
+        {list.map((a) => {
+          const at = save.achievements[a.id]
+          const prog = at ? null : achievementProgress(save, a.id)
+          return (
+            <li
+              key={a.id}
+              className={cn(
+                'rounded-2xl border p-3 flex items-center gap-3 transition-colors',
+                at
+                  ? 'border-amber-400/30 bg-gradient-to-br from-amber-400/[0.09] to-transparent hover:border-amber-400/50'
+                  : 'border-white/[0.06] bg-white/[0.02]',
               )}
-              <div
-                className={cn(
-                  'text-[10px] uppercase tracking-wider mt-1 font-bold',
-                  a.tier === 'gold' ? 'text-amber-300' : a.tier === 'silver' ? 'text-ink-200' : 'text-orange-300',
+              title={at ? `Unlocked ${new Date(at).toLocaleDateString()}` : 'Locked'}
+            >
+              <AchievementBadge id={a.id} unlocked={Boolean(at)} size={48} />
+              <div className="min-w-0 flex-1">
+                <div className={cn('font-display font-semibold text-sm leading-tight', at ? 'text-white' : 'text-ink-200')}>{a.name}</div>
+                <div className="text-xs text-ink-300 mt-0.5 leading-snug">{a.description}</div>
+                {prog && prog.value > 0 && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <ProgressBar value={prog.value / prog.target} size="sm" color="amber" label={`${a.name}: ${prog.value} of ${prog.target}`} />
+                    <span className="text-xs text-ink-200 tabular-nums">
+                      {formatScore(prog.value)}/{formatScore(prog.target)}
+                    </span>
+                  </div>
                 )}
-              >
-                {a.tier}
-                {at ? ` · ${new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}
+                <div
+                  className={cn(
+                    'text-xs uppercase tracking-wider mt-1 font-bold',
+                    a.tier === 'gold' ? 'text-amber-300' : a.tier === 'silver' ? 'text-ink-200' : 'text-orange-300',
+                  )}
+                >
+                  {a.tier}
+                  {at ? ` · ${new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}
+                </div>
+                {at && !limit && (
+                  <ShareButton
+                    size="sm"
+                    label="Share"
+                    className="mt-2"
+                    data={{
+                      kind: 'achievement',
+                      headline: 'Achievement unlocked',
+                      title: a.name,
+                      subtitle: a.description,
+                      url: `${window.location.origin}/progress`,
+                      accent: a.tier === 'gold' ? ['#fbbf24', '#f43f5e'] : a.tier === 'silver' ? ['#c7d2fe', '#22d3ee'] : ['#f6b26b', '#8b5cf6'],
+                      chips: [{ label: 'Unlocked', value: new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }],
+                    }}
+                  />
+                )}
               </div>
-              {at && !limit && (
-                <ShareButton
-                  size="sm"
-                  label="Share"
-                  className="mt-2"
-                  data={{
-                    kind: 'achievement',
-                    headline: 'Achievement unlocked',
-                    title: a.name,
-                    subtitle: a.description,
-                    url: `${window.location.origin}/progress`,
-                    accent: a.tier === 'gold' ? ['#fbbf24', '#f43f5e'] : a.tier === 'silver' ? ['#c7d2fe', '#22d3ee'] : ['#f6b26b', '#8b5cf6'],
-                    chips: [{ label: 'Unlocked', value: new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }],
-                  }}
-                />
-              )}
-            </div>
-          </li>
-        )
-      })}
-    </ul>
+            </li>
+          )
+        })}
+      </ul>
+      {list.length < ranked.length && limit === undefined && (
+        <button type="button" className="btn-secondary w-full mt-3" onClick={() => setAll(true)}>
+          Show all {ranked.length}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -226,7 +242,7 @@ export function HistoryList({ entries, emptyText = 'No games yet — your recent
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold text-white truncate">
                 {g.name} <span className="text-ink-400 font-normal">· {label}</span>
-                {(h.beatBest ?? h.isRecord) && <span className="ml-2 text-[10px] uppercase tracking-wider text-amber-300 font-bold">Best</span>}
+                {(h.beatBest ?? h.isRecord) && <span className="ml-2 text-xs uppercase tracking-wider text-amber-300 font-bold">Best</span>}
               </div>
               <div className="text-xs text-ink-400">
                 {new Date(h.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ·{' '}
@@ -259,7 +275,10 @@ export function PersonalBests() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2">
-                <Link to={`/play/${g.id}`} className="text-sm font-semibold text-white hover:underline underline-offset-4 py-1 -my-1">
+                <Link
+                  to={`/play/${g.id}`}
+                  className="text-sm font-semibold text-white hover:underline underline-offset-4 inline-flex items-center min-h-11 -my-2"
+                >
                   {g.name}
                 </Link>
                 <span className="font-display font-bold text-white tabular-nums">{pg.bestScore ? formatScore(pg.bestScore) : '—'}</span>
@@ -291,7 +310,7 @@ export function BadgeShelf() {
         {owned.length > 0 ? (
           <ul className="flex flex-wrap gap-3" aria-label="Latest badges">
             {owned.slice(0, 8).map((a) => (
-              <li key={a.id} className="w-[72px] text-center">
+              <li key={a.id} className="w-[72px] phone:w-[calc(25%-0.6rem)] phone:[&:nth-child(n+5)]:hidden text-center">
                 <span className="inline-block transition-transform duration-300 ease-[var(--ease-spring)] hover:-translate-y-1.5 hover:rotate-3">
                   <AchievementBadge id={a.id} unlocked size={64} />
                 </span>

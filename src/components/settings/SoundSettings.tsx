@@ -24,7 +24,7 @@ export function VolumeSlider({
   const pct = Math.round(value * 100)
   return (
     <div className={cn('flex items-center gap-3 sm:gap-4', disabled && 'opacity-45')}>
-      <label htmlFor={id} className="w-24 sm:w-28 shrink-0 text-sm font-semibold text-ink-100">
+      <label htmlFor={id} className="w-16 sm:w-28 shrink-0 text-sm font-semibold text-ink-100">
         {label}
       </label>
       <input
@@ -41,7 +41,7 @@ export function VolumeSlider({
         onKeyUp={(e) => {
           if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') onRelease?.()
         }}
-        className="volume-slider flex-1 min-w-0"
+        className="volume-slider min-w-0 flex-1 min-w-0"
         style={{ ['--fill' as string]: `${pct}%` }}
       />
       <span className="w-11 text-right text-sm text-ink-200 tabular-nums" aria-hidden="true">
@@ -52,7 +52,9 @@ export function VolumeSlider({
 }
 
 function Block({ children, off }: { children: ReactNode; off?: boolean }) {
-  return <div className={cn('grid gap-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] p-3', off && 'opacity-60')}>{children}</div>
+  return (
+    <div className={cn('grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] p-3', off && 'opacity-60')}>{children}</div>
+  )
 }
 
 export function SoundSettings() {
@@ -83,7 +85,7 @@ export function SoundSettings() {
 
       {!supported && <p className="mt-4 text-sm text-amber-300">This browser can't play generated sound. Everything still works silently.</p>}
 
-      <div className="mt-5 grid gap-3">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-3">
         <Block>
           <Toggle
             bare
@@ -110,14 +112,14 @@ export function SoundSettings() {
           <VolumeSlider label="Effects" value={p.effectsVolume} disabled={!fxReady} onChange={(effectsVolume) => set({ effectsVolume })} onRelease={preview} />
           <div className="pt-1">
             <div className="text-sm font-semibold text-ink-100 mb-2">Hear each game's correct answer</div>
-            <div className="flex flex-wrap gap-2.5" data-sound="none">
+            <div className="flex flex-wrap gap-2.5 phone:grid phone:grid-cols-2 phone:gap-2 phone:[&>button]:px-1 max-[374px]:[&_svg]:hidden" data-sound="none">
               {GAME_LIST.map((g) => (
                 <button
                   key={g.id}
                   type="button"
                   disabled={!fxReady}
                   onClick={() => [0, 2, 4].forEach((step, i) => window.setTimeout(() => playSound('correct', { game: g.id, step }), i * 190))}
-                  className={cn('btn-arcade min-h-10 px-3.5 text-sm disabled:opacity-40 disabled:pointer-events-none', `accent-${g.accent}`)}
+                  className={cn('btn-arcade min-h-11 px-3.5 text-sm disabled:opacity-40 disabled:pointer-events-none', `accent-${g.accent}`)}
                 >
                   <Play size={13} className="fill-current" /> {g.name}
                 </button>

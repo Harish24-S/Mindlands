@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Clock, Map as MapIcon, Play, Share2, Sparkles } from 'lucide-react'
+import { Fold } from '@/components/common/Fold'
 import { Stars } from '@/components/common/Stars'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useShare } from '@/hooks/useShare'
@@ -37,7 +38,7 @@ export function QuestPage() {
 
   return (
     <div className="grid gap-6 max-w-3xl mx-auto stagger">
-      <header className="card relative overflow-hidden p-6 sm:p-8">
+      <header className="card relative overflow-hidden p-5 sm:p-8">
         <div className="absolute -top-24 -right-16 size-72 rounded-full bg-violet-600/30 blur-3xl" aria-hidden="true" />
         <div className="absolute -bottom-24 -left-10 size-64 rounded-full bg-cyan-500/20 blur-3xl" aria-hidden="true" />
         <div className="relative">
@@ -45,7 +46,7 @@ export function QuestPage() {
             <span className="chip border-violet-400/40 bg-violet-500/15 text-violet-200">
               <MapIcon size={13} /> Daily Quest
             </span>
-            <span className="text-xs text-ink-300">{formatDateLong(today)}</span>
+            <span className="text-xs text-ink-300 phone:hidden">{formatDateLong(today)}</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white mt-3">
             {prog.complete ? 'Quest complete' : prog.done === 0 ? `${prog.total} short games, built for you` : `${prog.total - prog.done} to go`}
@@ -56,12 +57,12 @@ export function QuestPage() {
               : `Picked from your own history. About ${questMinutes(quest)} minutes in all. Play the steps in any order, or stop whenever you like.`}
           </p>
           <div className="mt-5 flex items-center gap-4 flex-wrap">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 phone:w-full">
               {quest.steps.map((s, i) => (
                 <span
                   key={i}
                   className={cn(
-                    'h-2.5 w-12 rounded-full transition-all',
+                    'h-2.5 w-12 phone:w-auto phone:flex-1 rounded-full transition-all',
                     s.completedAt ? 'bg-gradient-to-r from-violet-400 to-cyan-400 shadow-[0_0_10px_#22d3ee]' : 'bg-white/10',
                   )}
                 />
@@ -138,15 +139,15 @@ export function QuestPage() {
           const Icon = game.icon
           const body = (
             <>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 phone:gap-3">
                 <span
                   className={cn(
-                    'relative size-14 rounded-2xl flex items-center justify-center shrink-0 text-white bg-gradient-to-br',
+                    'relative size-14 phone:size-12 rounded-2xl flex items-center justify-center shrink-0 text-white bg-gradient-to-br',
                     done ? 'from-emerald-400 to-cyan-500' : accent.gradient,
                   )}
                 >
                   {done ? <Check size={26} strokeWidth={3} /> : <Icon size={26} />}
-                  <span className="absolute -top-2 -left-2 size-6 rounded-full bg-ink-800 border border-white/15 text-[11px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-2 -left-2 size-6 rounded-full bg-ink-800 border border-white/15 text-xs font-bold flex items-center justify-center">
                     {i + 1}
                   </span>
                 </span>
@@ -156,7 +157,9 @@ export function QuestPage() {
                     <span className={cn('chip', TIER_COLORS[cfg.tier])}>Lv {step.level}</span>
                   </div>
                   <div className="text-sm text-ink-300 mt-0.5">
-                    {cfg.name} · <span className="text-ink-400">{cfg.summary}</span>
+                    {cfg.name}
+                    <span className="phone:hidden"> · </span>
+                    <span className="text-ink-400 phone:hidden">{cfg.summary}</span>
                   </div>
                   <div className={cn('text-xs mt-1.5 inline-flex items-center gap-1.5', done ? 'text-emerald-300' : 'text-cyan-300')}>
                     <Sparkles size={12} /> {step.reason}
@@ -169,11 +172,11 @@ export function QuestPage() {
                       <Stars value={step.stars} size={13} />
                     </>
                   ) : isNext ? (
-                    <span className="btn-primary text-sm min-h-10 px-4">
-                      <Play size={14} className="fill-white" /> Play
+                    <span className="btn-primary text-sm px-4 phone:px-0 phone:w-11">
+                      <Play size={14} className="fill-white" /> <span className="phone:sr-only">Play</span>
                     </span>
                   ) : (
-                    <span className="text-sm text-ink-200 inline-flex items-center gap-1 whitespace-nowrap">
+                    <span className="text-sm text-ink-200 inline-flex phone:hidden items-center gap-1 whitespace-nowrap">
                       <Clock size={13} /> {formatStepTime(estimateLevelMs(step.gameId, step.level) + STEP_OVERHEAD_MS)}
                     </span>
                   )}
@@ -209,30 +212,32 @@ export function QuestPage() {
         })}
       </ol>
 
-      <section className="card p-5 grid sm:grid-cols-3 gap-4 text-sm">
-        <div>
-          <div className="label">How steps are chosen</div>
-          <p className="text-ink-300 mt-1">
-            Always the game you've gone longest without, then a mix that adds up to about five minutes. The same line-up never returns within a week.
-          </p>
+      <Fold id="how" title="How your quest is made">
+        <div className="grid sm:grid-cols-3 gap-4 text-sm">
+          <div>
+            <div className="label">How steps are chosen</div>
+            <p className="text-ink-300 mt-1">
+              Always the game you've gone longest without, then a mix that adds up to about five minutes. The same line-up never returns within a week.
+            </p>
+          </div>
+          <div>
+            <div className="label">How levels are chosen</div>
+            <p className="text-ink-300 mt-1">
+              A level you know may open the quest. The rest sit at your current level: three clean runs step you up, a rough patch steps you back.
+            </p>
+          </div>
+          <div>
+            <div className="label">Your record</div>
+            <p className="text-ink-300 mt-1">
+              <span className="text-white font-semibold">{completedQuests}</span> quest{completedQuests === 1 ? '' : 's'} completed. Finish five for the Trail{' '}
+              <Link to="/profile#frames" className="text-cyan-300 hover:underline underline-offset-4">
+                emblem frame
+              </Link>
+              .
+            </p>
+          </div>
         </div>
-        <div>
-          <div className="label">How levels are chosen</div>
-          <p className="text-ink-300 mt-1">
-            A level you know may open the quest. The rest sit at your current level: three clean runs step you up, a rough patch steps you back.
-          </p>
-        </div>
-        <div>
-          <div className="label">Your record</div>
-          <p className="text-ink-300 mt-1">
-            <span className="text-white font-semibold">{completedQuests}</span> quest{completedQuests === 1 ? '' : 's'} completed. Finish five for the Trail{' '}
-            <Link to="/profile#frames" className="text-cyan-300 hover:underline underline-offset-4">
-              emblem frame
-            </Link>
-            .
-          </p>
-        </div>
-      </section>
+      </Fold>
     </div>
   )
 }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, HelpCircle, Keyboard, Play, RotateCcw, Square, X } from 'lucide-react'
+import { ArrowLeft, HelpCircle, Keyboard, Pause, Play, RotateCcw, Square, X } from 'lucide-react'
 import { Modal } from '@/components/common/Modal'
 import { useGameClock } from '@/hooks/useGameClock'
 import { focusQuietly, useGameStage } from '@/hooks/useGameStage'
 import { usePageMeta } from '@/hooks/usePageMeta'
+import { PHONE } from '@/hooks/useMediaQuery'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { burst, GOLD } from '@/lib/fx'
 import { clearRewards, playSound, setInPlay } from '@/lib/audio'
@@ -20,6 +21,7 @@ import { remixModifiers } from '@/lib/remix'
 import { LEVELS_PER_GAME, TIER_COLORS, formatScore, playerLevelFromXp, titleForPlayerLevel } from '@/lib/scoring'
 import { store, useSave } from '@/lib/store'
 import type { GameId, GameResult, PlayMode } from '@/types'
+import { GAME_COMPONENTS } from '@/games/components'
 import { ACCENT_CLASSES, GAMES } from '@/games/registry'
 import type { LevelConfigBase } from '@/games/types'
 import { toast } from '@/components/progression/Toasts'
@@ -82,6 +84,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   const [paused, setPaused] = useState(false)
   const [resuming, setResuming] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
+  const helpFromMenu = useRef(false)
   /** False while the countdown screen is still arriving; the countdown clock only runs once it is true. */
   const [ready, setReady] = useState(false)
   const [countdown, setCountdown] = useState({ id: 0, beats: 3 })
@@ -283,15 +286,24 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
     focusBoard()
   }, [phase, paused, resuming, runKey, focusBoard])
 
+  const pause = useCallback(() => {
+    setResuming(false)
+    setPaused(true)
+  }, [])
+
   // Turning the phone swaps the layout, so line the stage up again. (Not on every resize: mobile
   // browsers fire that whenever the address bar moves.)
   useEffect(() => {
     if (phase !== 'countdown' && phase !== 'play') return
     const mq = window.matchMedia('(orientation: portrait)')
-    const onTurn = () => requestAnimationFrame(() => align())
+    const onTurn = () => {
+      // The board changes shape in the player's hands, so the clock waits for them.
+      if (window.matchMedia(PHONE).matches) pause()
+      requestAnimationFrame(() => align())
+    }
     mq.addEventListener('change', onTurn)
     return () => mq.removeEventListener('change', onTurn)
-  }, [phase, align])
+  }, [phase, align, pause])
 
   // Short "level clear" beat before the results screen.
   useEffect(() => {
@@ -402,10 +414,6 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
     beginCountdown(1)
   }
 
-  const pause = useCallback(() => {
-    setResuming(false)
-    setPaused(true)
-  }, [])
   const resume = useCallback(() => {
     if (phase === 'countdown') beginCountdown(countdown.beats)
     else if (phase === 'play') setResuming(true)
@@ -469,7 +477,9 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
 
   const closeHelp = () => {
     setShowHelp(false)
-    resume()
+    // Opened from the pause menu, help goes back to it.
+    if (helpFromMenu.current) helpFromMenu.current = false
+    else resume()
   }
 
   const backHref = mode.kind === 'daily' ? '/daily' : mode.kind === 'quest' ? '/quest' : `/play/${gameId}`
@@ -502,7 +512,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
     )
   }
 
-  const Component = game.Component
+  const Component = GAME_COMPONENTS[gameId]
   const inStage = phase === 'countdown' || phase === 'play' || phase === 'stageClear' || phase === 'complete'
   const levelLabel =
     mode.kind === 'daily'
@@ -528,8 +538,10 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
         <div ref={politeRef} className="sr-only" role="status" aria-live="polite" />
         <div ref={assertiveRef} className="sr-only" role="alert" aria-live="assertive" />
         {/* Top bar */}
-        <div className="flex items-center justify-between gap-3 mb-2 sm:mb-3">
-          <Link data-sound="back" to={backHref} className="btn-ghost -ml-3 px-3" aria-label="Exit to level select">
+        {/* On a phone the HUD's pause button leads to everything here, so during play the space goes to the game. */}
+        {inStage && <h1 className="sr-only hidden phone:block">{game.name}</h1>}
+        <div className={cn('flex items-center justify-between gap-3 mb-3 phone:mb-2', inStage && 'phone:hidden')}>
+          <Link data-sound="back" to={backHref} className="btn-ghost -ml-3 px-3 min-w-11" aria-label="Exit to level select">
             <ArrowLeft size={18} /> <span className="hidden sm:inline">Exit</span>
           </Link>
           <div className="flex items-center gap-2 min-w-0">
@@ -621,6 +633,9 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
 
             {phase === 'countdown' && (
               <StageCover gradient={accent.gradient}>
+                <button type="button" className="btn-icon absolute top-1.5 right-1.5 hidden phone:inline-flex" onClick={pause} aria-label="Pause the countdown">
+                  <Pause size={20} />
+                </button>
                 <div className="label">{mode.kind === 'endless' && stage > 1 ? `Stage ${stage} · ${config.name}` : config.name}</div>
                 <CountdownRing number={ready ? cdNumber : null} progress={cdElapsed / cdTotal} />
                 <div className="max-w-md">
@@ -746,7 +761,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
           <ol className="space-y-2 text-sm text-ink-200">
             {game.howToPlay.map((st: string, i: number) => (
               <li key={i} className="flex gap-2.5">
-                <span className={cn('size-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5', accent.bg, accent.text)}>
+                <span className={cn('size-5 rounded-full text-xs font-bold flex items-center justify-center shrink-0 mt-0.5', accent.bg, accent.text)}>
                   {i + 1}
                 </span>
                 <span>{st}</span>
@@ -772,6 +787,16 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
             </button>
             <button type="button" className="btn-secondary" onClick={() => restart(mode.kind !== 'daily')}>
               <RotateCcw size={18} /> Restart
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                helpFromMenu.current = true
+                setShowHelp(true)
+              }}
+            >
+              <HelpCircle size={18} /> How to play
             </button>
             <Link to={backHref} data-sound="back" className="btn-ghost">
               <X size={18} /> Quit to {mode.kind === 'daily' ? 'daily challenge' : 'level select'}
@@ -895,7 +920,7 @@ function IntroScreen({
               {mode.kind === 'daily'
                 ? 'Daily challenge'
                 : mode.kind === 'quest'
-                  ? `Daily Quest · step ${mode.step} of 3`
+                  ? `Daily Quest · step ${mode.step}`
                   : mode.kind === 'endless'
                     ? `Endless · stage ${stage}`
                     : mode.warmup
@@ -951,7 +976,7 @@ function IntroScreen({
             <ol id="how-to-play" className="space-y-2 text-sm text-ink-200">
               {game.howToPlay.map((s: string, i: number) => (
                 <li key={i} className="flex gap-2.5">
-                  <span className={cn('size-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5', accent.bg, accent.text)}>
+                  <span className={cn('size-5 rounded-full text-xs font-bold flex items-center justify-center shrink-0 mt-0.5', accent.bg, accent.text)}>
                     {i + 1}
                   </span>
                   <span>{s}</span>

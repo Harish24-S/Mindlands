@@ -21,14 +21,14 @@ export function InfoLayout({ eyebrow, title, intro, children, crumbs, aside, cla
     <div className={cn('grid lg:grid-cols-[minmax(0,1fr)_280px] gap-8', className)}>
       <article className="min-w-0">
         {crumbs && (
-          <nav aria-label="Breadcrumb" className="text-xs text-ink-400 flex items-center gap-1 mb-4 flex-wrap min-h-6">
-            <Link to="/" className="hover:text-white py-1.5 inline-block">
+          <nav aria-label="Breadcrumb" className="text-xs text-ink-400 flex items-center gap-1 mb-4 phone:mb-1 flex-wrap min-h-6">
+            <Link to="/" className="hover:text-white inline-flex items-center min-h-8 phone:min-h-11 phone:min-w-11 phone:text-sm">
               Home
             </Link>
             {crumbs.map((c) => (
               <span key={c.to} className="flex items-center gap-1">
                 <ChevronRight size={12} />
-                <Link to={c.to} className="hover:text-white py-1.5 inline-block">
+                <Link to={c.to} className="hover:text-white inline-flex items-center min-h-8 phone:min-h-11 phone:min-w-11 phone:text-sm">
                   {c.label}
                 </Link>
               </span>

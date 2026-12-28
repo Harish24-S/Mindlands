@@ -1,8 +1,9 @@
 import { Lock } from 'lucide-react'
+import { Fold } from '@/components/common/Fold'
 import { ProgressBar } from '@/components/common/ProgressBar'
 import { LevelEmblem } from '@/components/progression/LevelEmblem'
 import { cn } from '@/lib/cn'
-import { FRAMES, activeFrame, ownsFrame } from '@/lib/frames'
+import { FRAMES, activeFrame, ownedFrames, ownsFrame } from '@/lib/frames'
 import { playerLevelFromXp } from '@/lib/scoring'
 import { store, useSave } from '@/lib/store'
 
@@ -12,11 +13,12 @@ export function FramePicker() {
   const lvl = playerLevelFromXp(save.stats.totalXp)
   const active = activeFrame(save)
   return (
-    <section id="frames" className="card p-5 sm:p-6 scroll-mt-24" aria-labelledby="frames-title">
-      <h2 id="frames-title" className="font-display text-xl font-bold text-white">
-        Emblem frames
-      </h2>
-      <p className="text-sm text-ink-200 mt-1 mb-5">A new look for your level badge. Earned by playing, and yours for good.</p>
+    <Fold
+      id="frames"
+      title="Emblem frames"
+      summary={`${ownedFrames(save).length} of ${FRAMES.length}`}
+      intro="A new look for your level badge. Earned by playing, and yours for good."
+    >
       <ul className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         {FRAMES.map((f) => {
           const owned = ownsFrame(save, f)
@@ -62,6 +64,6 @@ export function FramePicker() {
           )
         })}
       </ul>
-    </section>
+    </Fold>
   )
 }

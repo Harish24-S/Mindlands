@@ -1,17 +1,9 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { BookOpen, Check, CloudFog, Copy, FlipHorizontal, Infinity as InfinityIcon, Lock, Play, Shuffle, Sparkles, Star, Undo2 } from 'lucide-react'
-import {
-  MODIFIERS,
-  MODIFIER_IDS,
-  completedLevelsTotal,
-  isModifierUnlocked,
-  modifierBonus,
-  nextModifierUnlock,
-  supportsModifier,
-  type ModifierId,
-} from '@/lib/modifiers'
+import { MODIFIERS, MODIFIER_IDS, isModifierUnlocked, modifierBonus, nextModifierUnlock, supportsModifier, type ModifierId } from '@/lib/modifiers'
 import { store } from '@/lib/store'
+import { Fold } from '@/components/common/Fold'
 import { ProgressBar } from '@/components/common/ProgressBar'
 import { Stars } from '@/components/common/Stars'
 import { usePageMeta } from '@/hooks/usePageMeta'
@@ -60,23 +52,26 @@ export function LevelsPage() {
   const Icon = game.icon
 
   return (
-    <div className={cn('grid gap-6 stagger', `accent-${game.accent}`)}>
+    <div className={cn('grid gap-6 phone:gap-4 stagger', `accent-${game.accent}`)}>
       <header
-        className={cn('scene-host relative overflow-hidden rounded-[2rem] px-6 pb-6 pt-36 sm:px-8 sm:pb-8 md:pt-8 bg-[var(--card)]', `accent-${game.accent}`)}
+        className={cn(
+          'scene-host relative overflow-hidden rounded-[2rem] px-5 pb-5 pt-24 sm:px-8 sm:pt-36 sm:pb-8 lg:pt-8 bg-[var(--card)]',
+          `accent-${game.accent}`,
+        )}
       >
-        <div className="scene-header absolute inset-x-0 top-0 h-48 md:left-auto md:h-full md:w-[32rem]" aria-hidden="true">
+        <div className="scene-header absolute inset-x-0 top-0 h-48 lg:left-auto lg:h-full lg:w-[32rem]" aria-hidden="true">
           <GameScene gameId={game.id} />
         </div>
         <div className="relative flex flex-col gap-5">
           <div className="flex items-start gap-4 flex-1">
-            <span className="game-icon size-16">
+            <span className="game-icon size-16 phone:size-12 phone:[&>svg]:size-6">
               <Icon size={30} />
             </span>
             <div>
-              <div className={cn('text-xs font-bold uppercase tracking-wider', accent.text)}>{game.category}</div>
+              <div className={cn('text-xs font-bold uppercase tracking-wider phone:hidden', accent.text)}>{game.category}</div>
               <h1 className="text-3xl sm:text-4xl font-extrabold text-white mt-0.5">{game.name}</h1>
               <p className="text-ink-200 mt-1 max-w-xl">{game.tagline}</p>
-              <div className="flex flex-wrap gap-2 mt-3">
+              <div className="flex flex-wrap gap-2 mt-3 phone:hidden">
                 {game.practises.map((p: string) => (
                   <span key={p} className="chip border-white/10 bg-white/[0.04] text-ink-200 normal-case tracking-normal">
                     {p}
@@ -104,8 +99,8 @@ export function LevelsPage() {
             </div>
           </div>
         </div>
-        <ProgressBar value={done / LEVELS_PER_GAME} className="relative mt-6" color={game.accent} label="Levels complete" />
-        <div className="relative mt-5 flex flex-wrap gap-3">
+        <ProgressBar value={done / LEVELS_PER_GAME} className="relative mt-6 phone:mt-4" color={game.accent} label="Levels complete" />
+        <div className="relative mt-5 phone:mt-4 flex flex-wrap gap-3 phone:[&>a:first-child]:flex-auto phone:[&>a]:whitespace-nowrap">
           <Link to={`/play/${game.id}/${next}${modsQuery}`} className="btn-primary">
             <Play size={16} className="fill-white" /> {done === 0 ? 'Start level 1' : done >= LEVELS_PER_GAME ? 'Replay a level' : `Continue · Level ${next}`}
           </Link>
@@ -114,7 +109,7 @@ export function LevelsPage() {
               <InfinityIcon size={18} /> Endless mode
             </Link>
           ) : (
-            <span className="btn-secondary opacity-70 cursor-not-allowed" aria-disabled="true" title="Complete level 12 to unlock">
+            <span className="btn-secondary opacity-70 cursor-not-allowed phone:hidden" aria-disabled="true" title="Complete level 12 to unlock">
               <Lock size={16} /> Endless · unlock at Lv 12
             </span>
           )}
@@ -124,23 +119,18 @@ export function LevelsPage() {
         </div>
       </header>
 
-      {/* Modifiers */}
-      <section className="card p-5" aria-labelledby="mods-title">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <div className="label">Modifiers</div>
-            <h2 id="mods-title" className="font-display text-xl font-bold text-white">
-              Twist any level{' '}
-              {mods.length > 0 && <span className="text-violet-300 text-sm font-sans font-semibold ml-2">+{Math.round(modifierBonus(mods) * 100)}% score</span>}
-            </h2>
-          </div>
-          <p className="text-xs text-ink-400 max-w-sm">
-            Unlock by completing levels in any game ({completedLevelsTotal(save)} so far). Modifiers apply to level play — the Daily Challenge and Quest stay
-            standard.
+      <Fold
+        id="modifiers"
+        title="Modifiers"
+        summary={mods.length > 0 ? `${mods.map((m) => MODIFIERS[m].name).join(', ')} · +${Math.round(modifierBonus(mods) * 100)}%` : 'None on'}
+        intro={
+          <>
+            Twist any level for a higher score. The Daily Challenge and Quest stay standard.
             {nextUnlock && ` Next: ${nextUnlock.def.name} in ${nextUnlock.remaining} more level${nextUnlock.remaining === 1 ? '' : 's'}.`}
-          </p>
-        </div>
-        <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          </>
+        }
+      >
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {MODIFIER_IDS.filter((m) => supportsModifier(game.id, m)).map((m) => {
             const def = MODIFIERS[m]
             const unlocked = isModifierUnlocked(save, m)
@@ -173,7 +163,7 @@ export function LevelsPage() {
                   <span className="flex items-center gap-2">
                     <span className="font-display font-semibold text-white">{def.name}</span>
                     {on && <Check size={14} className="text-violet-300" />}
-                    {!unlocked && <span className="text-[10px] uppercase tracking-wider text-ink-400">{def.unlockAt} levels</span>}
+                    {!unlocked && <span className="text-xs uppercase tracking-wider text-ink-400">{def.unlockAt} levels</span>}
                   </span>
                   <span className="block text-xs text-ink-300 mt-0.5 leading-snug">{def.rules[game.id]}</span>
                 </span>
@@ -187,7 +177,7 @@ export function LevelsPage() {
             screen.
           </div>
         )}
-      </section>
+      </Fold>
 
       {TIERS.map((tier) => {
         const levels = game.levels.filter((l: { tier: Tier }) => l.tier === tier)
@@ -198,7 +188,7 @@ export function LevelsPage() {
             className="tier-rail"
             style={{ ['--rail' as string]: `linear-gradient(180deg, ${TIER_EDGE[tier]}, transparent)`, ['--rail-glow' as string]: TIER_EDGE[tier] }}
           >
-            <div className="flex items-center gap-3 mb-3">
+            <div className="flex items-center gap-3 mb-3 phone:mb-2">
               <h2 id={`tier-${tier}`} className={cn('chip text-sm', TIER_COLORS[tier])}>
                 {tier}
               </h2>
@@ -206,7 +196,7 @@ export function LevelsPage() {
                 Levels {levels[0].level}–{levels[levels.length - 1].level}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
               {levels.map((lvl: { level: number; name: string; summary: string; targetScore: number }) => {
                 const rec = save.levels[levelKey(game.id, lvl.level)]
                 const unlocked = isLevelUnlocked(save, game.id, lvl.level)
@@ -214,8 +204,8 @@ export function LevelsPage() {
                 const isNext = unlocked && !completed
                 const body = (
                   <>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
+                    <div className="flex items-start justify-between gap-2 phone:justify-center">
+                      <div className="flex items-center gap-2.5 phone:flex-col phone:gap-2 phone:text-center">
                         <span
                           className={cn(
                             'size-11 rounded-xl flex items-center justify-center font-display font-black text-lg shrink-0 transition-transform group-hover:scale-105',
@@ -229,19 +219,23 @@ export function LevelsPage() {
                           {unlocked ? lvl.level : <Lock size={16} />}
                         </span>
                         <div className="min-w-0">
-                          <div className="font-display font-semibold text-white leading-tight">{lvl.name}</div>
-                          <div className="text-xs text-ink-400 line-clamp-2 mt-0.5">{lvl.summary}</div>
+                          <div className="font-display font-semibold text-white leading-tight phone:text-sm">{lvl.name}</div>
+                          <div className="text-xs text-ink-400 line-clamp-2 mt-0.5 phone:hidden">{lvl.summary}</div>
                         </div>
                       </div>
-                      {completed && <Check size={16} className="text-emerald-400 shrink-0 mt-1" aria-label="Completed" />}
+                      {completed && <Check size={16} className="text-emerald-400 shrink-0 mt-1 phone:hidden" aria-label="Completed" />}
                     </div>
-                    <div className="mt-3 flex items-center justify-between">
+                    <div className="mt-3 phone:mt-auto phone:pt-2 flex items-center justify-between phone:justify-center">
                       <Stars value={rec?.stars ?? 0} size={15} />
-                      <div className="text-xs text-ink-300 tabular-nums">
+                      <div className="text-xs text-ink-300 tabular-nums phone:hidden">
                         {rec?.bestScore ? `Best ${formatScore(rec.bestScore)}` : `Target ${formatScore(lvl.targetScore)}`}
                       </div>
                     </div>
-                    {isNext && <span className="absolute -top-2 right-3 chip border-cyan-400/50 bg-ink-800 text-cyan-200 text-xs">Next up</span>}
+                    {isNext && (
+                      <span className="absolute -top-2 right-3 phone:right-1/2 phone:translate-x-1/2 phone:px-2 phone:py-0.5 whitespace-nowrap chip border-cyan-400/50 bg-ink-800 text-cyan-200 text-xs">
+                        Next up
+                      </span>
+                    )}
                     {completed && (
                       <span className="absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-300/60 to-transparent" aria-hidden="true" />
                     )}
@@ -252,13 +246,17 @@ export function LevelsPage() {
                     key={lvl.level}
                     to={`/play/${game.id}/${lvl.level}${modsQuery}`}
                     style={{ ['--edge-color' as string]: TIER_EDGE[tier] }}
-                    className={cn('level-tile group relative p-4', isNext && 'is-next')}
+                    className={cn('level-tile group relative p-4 phone:px-1.5 phone:py-3 phone:flex phone:flex-col', isNext && 'is-next')}
                     aria-label={`Level ${lvl.level}, ${lvl.name}${completed ? `, completed with ${rec?.stars ?? 0} stars` : ', unlocked'}`}
                   >
                     {body}
                   </Link>
                 ) : (
-                  <div key={lvl.level} className="card relative p-4 opacity-55 saturate-50" aria-label={`Level ${lvl.level}, locked`}>
+                  <div
+                    key={lvl.level}
+                    className="card relative p-4 phone:px-1.5 phone:py-3 phone:flex phone:flex-col opacity-55 saturate-50"
+                    aria-label={`Level ${lvl.level}, locked`}
+                  >
                     {body}
                   </div>
                 )

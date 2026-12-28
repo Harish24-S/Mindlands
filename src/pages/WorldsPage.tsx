@@ -1,6 +1,7 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, BookOpen, CloudFog, Compass, ListOrdered, Lock, MapPin, Sparkles, Star, Trophy } from 'lucide-react'
 import { GameScene } from '@/components/dashboard/GameScene'
+import { Fold } from '@/components/common/Fold'
 import { ProgressBar } from '@/components/common/ProgressBar'
 import { WorldMap } from '@/components/worlds/WorldMap'
 import { AchievementBadge } from '@/components/progression/AchievementBadge'
@@ -32,7 +33,7 @@ export function WorldsOverviewPage() {
 
   return (
     <div className="grid gap-6 stagger">
-      <header className="card relative overflow-hidden p-6 sm:p-8">
+      <header className="card relative overflow-hidden p-5 sm:p-8">
         <div className="absolute -top-20 -right-20 size-72 rounded-full blur-3xl opacity-30 bg-gradient-to-br from-violet-500 to-cyan-400" aria-hidden="true" />
         <div className="relative flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
@@ -40,7 +41,7 @@ export function WorldsOverviewPage() {
             <h1 className="font-display font-extrabold text-3xl sm:text-4xl mt-1">
               Four worlds. <span className="text-gradient-animated">One map of your progress.</span>
             </h1>
-            <p className="text-ink-200 mt-2 max-w-xl">
+            <p className="text-ink-200 mt-2 max-w-xl phone:hidden">
               Each world is a game; each has four locations of three levels. Clear a location’s last level and the next one opens. No purchases, no shortcuts —
               just play.
             </p>
@@ -52,7 +53,7 @@ export function WorldsOverviewPage() {
         </div>
       </header>
 
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         {worlds.map((w) => {
           const game = getGame(w.def.id)!
           const accent = ACCENT_CLASSES[game.accent]
@@ -60,15 +61,15 @@ export function WorldsOverviewPage() {
           const opened = w.locations.filter((l) => l.state !== 'locked').length
           return (
             <Link key={w.def.id} to={`/worlds/${w.def.id}`} className={cn('game-card scene-host group', `accent-${GAMES[w.def.id].accent}`)}>
-              <div className="relative h-36 sm:h-44 overflow-hidden rounded-t-[inherit]">
+              <div className="relative h-20 sm:h-44 overflow-hidden rounded-t-[inherit]">
                 <GameScene gameId={w.def.id} className="game-card-scene" />
                 <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[var(--card)] to-transparent" aria-hidden="true" />
               </div>
-              <div className="relative px-5 pb-5 sm:px-6 sm:pb-6 -mt-3">
-                <p className="label">{w.def.subtitle}</p>
-                <h2 className="font-display font-extrabold text-2xl mt-1">{w.def.name}</h2>
-                <p className="text-sm text-ink-200 mt-1 max-w-[32ch]">{w.def.tagline}</p>
-                <div className="mt-4 flex items-center gap-1.5" role="img" aria-label={`${opened} of 4 locations open`}>
+              <div className="relative px-3 pb-3 sm:px-6 sm:pb-6 -mt-3 phone:flex phone:flex-col phone:flex-1">
+                <p className="label phone:hidden">{w.def.subtitle}</p>
+                <h2 className="font-display font-extrabold text-2xl phone:text-base phone:leading-tight mt-1">{w.def.name}</h2>
+                <p className="text-sm text-ink-200 mt-1 max-w-[32ch] phone:hidden">{w.def.tagline}</p>
+                <div className="mt-4 phone:mt-auto phone:pt-3 flex items-center gap-1.5" role="img" aria-label={`${opened} of 4 locations open`}>
                   {w.locations.map((l) => (
                     <span
                       key={l.def.index}
@@ -85,7 +86,7 @@ export function WorldsOverviewPage() {
                     />
                   ))}
                 </div>
-                <div className="mt-3 flex items-center justify-between text-xs text-ink-300">
+                <div className="mt-3 phone:mt-2 flex items-center justify-between flex-wrap gap-x-2 text-xs text-ink-200">
                   <span>
                     {w.completed}/{LEVELS_PER_GAME} levels · {w.stars}/36★
                   </span>
@@ -99,17 +100,11 @@ export function WorldsOverviewPage() {
         })}
       </div>
 
-      <section className="card p-5 sm:p-6">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <p className="label">Rewards along the way</p>
-            <h2 className="font-display font-bold text-lg">What opening locations unlocks</h2>
-          </div>
-          <Link to="/progress" className="btn-ghost text-sm">
-            <Trophy size={16} /> All achievements
-          </Link>
-        </div>
-        <div className="mt-4 grid sm:grid-cols-3 gap-3">
+      <Fold id="rewards" title="What opening locations unlocks">
+        <Link to="/progress#badges" className="btn-ghost text-sm -ml-3 -mt-2 mb-2">
+          <Trophy size={16} /> All achievements
+        </Link>
+        <div className="grid sm:grid-cols-3 gap-3">
           <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <MapPin size={16} className="text-cyan-300" /> New locations
@@ -148,15 +143,15 @@ export function WorldsOverviewPage() {
             </div>
           </div>
         </div>
-      </section>
+      </Fold>
     </div>
   )
 }
 
 function Stat({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Star }) {
   return (
-    <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] px-4 py-3 min-w-[120px]">
-      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-ink-300 font-semibold">
+    <div className="rounded-2xl bg-white/[0.04] border border-white/[0.06] px-4 py-3 phone:flex-1 min-w-[120px]">
+      <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-ink-300 font-semibold">
         <Icon size={12} /> {label}
       </div>
       <div className="font-display font-extrabold text-xl mt-0.5">{value}</div>
@@ -184,11 +179,11 @@ export function WorldPage() {
   return (
     <div className="grid gap-6 stagger">
       <div className="flex items-center justify-between gap-3">
-        <Link data-sound="back" to="/worlds" className="btn-ghost text-sm -ml-2">
+        <Link data-sound="back" to="/worlds" className="btn-ghost text-sm -ml-2 phone:px-2 whitespace-nowrap">
           <ArrowLeft size={16} /> All worlds
         </Link>
         <div className="flex gap-2">
-          <Link to={`/play/${game.id}`} className="btn-ghost text-sm">
+          <Link to={`/play/${game.id}`} className="btn-ghost text-sm phone:px-2 whitespace-nowrap">
             <ListOrdered size={16} /> List & modifiers
           </Link>
           <Link to={`/games/${game.id}`} className="btn-ghost text-sm hidden sm:inline-flex">
@@ -198,7 +193,10 @@ export function WorldPage() {
       </div>
 
       <header
-        className={cn('scene-host relative overflow-hidden rounded-[2rem] px-6 pb-6 pt-40 sm:px-8 sm:pb-8 md:pt-8 bg-[var(--card)]', `accent-${game.accent}`)}
+        className={cn(
+          'scene-host relative overflow-hidden rounded-[2rem] px-5 pb-5 pt-28 sm:px-8 sm:pt-40 sm:pb-8 md:pt-8 bg-[var(--card)]',
+          `accent-${game.accent}`,
+        )}
       >
         <div className="scene-header absolute inset-x-0 top-0 h-48 md:left-auto md:h-full md:w-[32rem]" aria-hidden="true">
           <GameScene gameId={game.id} />
@@ -206,7 +204,7 @@ export function WorldPage() {
         <div className="relative flex flex-col items-stretch sm:items-start gap-5">
           <div className="flex items-start gap-4">
             <div>
-              <p className="label">{w.def.subtitle}</p>
+              <p className="label phone:hidden">{w.def.subtitle}</p>
               <h1 className="font-display font-extrabold text-3xl sm:text-4xl mt-1">{w.def.name}</h1>
               <p className="text-ink-200 mt-2 max-w-xl">{w.def.tagline}</p>
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -258,7 +256,7 @@ export function WorldPage() {
                     </div>
                     <span
                       className={cn(
-                        'text-[10px] font-bold uppercase tracking-wider shrink-0',
+                        'text-xs font-bold uppercase tracking-wider shrink-0',
                         l.state === 'mastered'
                           ? 'text-amber-300'
                           : l.state === 'cleared'
