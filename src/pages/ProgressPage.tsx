@@ -3,8 +3,11 @@ import { Award, Clock, Flame, Gamepad2, Star, Target } from 'lucide-react'
 import { ProgressBar } from '@/components/common/ProgressBar'
 import { AchievementGrid, HistoryList, PlayerLevelCard, StatTile, WeeklyChart } from '@/components/dashboard/widgets'
 import { WeeklyCard } from '@/components/dashboard/WeeklyCard'
+import { RemixCard } from '@/components/dashboard/RemixCard'
+import { WorldUnlocks } from '@/components/dashboard/WorldUnlocks'
+import { gameStats } from '@/lib/gameStats'
 import { RecentChallengeList } from '@/components/dashboard/trends'
-import { WEEKLY_GOAL_MAP, completedWeeks, formatWeekRange } from '@/lib/weekly'
+import { completedWeeks, formatWeekRange, weeklyGoalTitle } from '@/lib/weekly'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { ACHIEVEMENTS } from '@/lib/achievements'
 import { cn } from '@/lib/cn'
@@ -39,7 +42,7 @@ export function ProgressPage() {
         </Link>
       </header>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile
           label="Games completed"
           value={String(save.stats.gamesCompleted)}
@@ -47,9 +50,9 @@ export function ProgressPage() {
           icon={<Gamepad2 size={16} className="text-cyan-300" />}
         />
         <StatTile
-          label="Daily streak"
-          value={`${effectiveStreak(save)}`}
-          sub={`Best ${save.stats.bestStreak} days`}
+          label="Days played"
+          value={String(save.stats.daysPlayed)}
+          sub={effectiveStreak(save) > 1 ? `${effectiveStreak(save)} in a row right now` : `Longest run ${save.stats.bestStreak}`}
           icon={<Flame size={16} className="text-amber-300" />}
           accent="text-amber-300"
         />
@@ -68,8 +71,7 @@ export function ProgressPage() {
       </div>
 
       <section className="card p-5 sm:p-6">
-        <div className="label">Category performance</div>
-        <h2 className="font-display text-xl font-bold text-white mb-4">By cognitive task</h2>
+        <h2 className="font-display text-xl font-bold text-white mb-4">Each game</h2>
         <div className="grid md:grid-cols-2 gap-3">
           {cats.map((c) => {
             const g = GAMES[c.gameId]
@@ -106,6 +108,14 @@ export function ProgressPage() {
                     <div className="text-ink-400">avg acc.</div>
                   </div>
                 </div>
+                <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-1.5 text-sm">
+                  {gameStats(save, c.gameId).map((s) => (
+                    <div key={s.label} className="flex items-baseline justify-between gap-2">
+                      <dt className="text-ink-300 text-xs leading-tight">{s.label}</dt>
+                      <dd className="font-semibold text-white tabular-nums whitespace-nowrap">{s.value}</dd>
+                    </div>
+                  ))}
+                </dl>
                 <ProgressBar value={c.levelsDone / LEVELS_PER_GAME} size="sm" className="mt-3" color={g.accent} label={`${g.name} levels`} />
               </Link>
             )
@@ -113,8 +123,13 @@ export function ProgressPage() {
         </div>
       </section>
 
-      <section id="weekly" className="grid lg:grid-cols-[1.4fr_1fr] gap-4 sm:gap-6 scroll-mt-24">
-        <WeeklyCard />
+      <WorldUnlocks />
+
+      <section id="weekly" className="grid lg:grid-cols-[1.4fr_1fr] gap-4 sm:gap-6 scroll-mt-24 items-start">
+        <div className="grid gap-4">
+          <WeeklyCard />
+          <RemixCard />
+        </div>
         <div className="card p-5 sm:p-6">
           <div className="label">Past weeks</div>
           <h2 className="font-display text-lg font-bold text-white mb-3">Weekly challenges completed</h2>
@@ -125,9 +140,7 @@ export function ProgressPage() {
                 .map((w) => (
                   <li key={w.week} className="flex items-center justify-between gap-3 rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.05] px-3 py-2.5">
                     <span className="font-display font-semibold text-sm">{formatWeekRange(w.week)}</span>
-                    <span className="text-[11px] text-ink-300">
-                      {w.goals.map((g) => WEEKLY_GOAL_MAP[g.id]?.title.replace('{n}', String(g.target))).join(' · ')}
-                    </span>
+                    <span className="text-[11px] text-ink-300">{w.goals.map((g) => weeklyGoalTitle(g)).join(' · ')}</span>
                   </li>
                 ))}
             </ul>
@@ -141,7 +154,7 @@ export function ProgressPage() {
         </div>
       </section>
 
-      <section className="card p-5 sm:p-6">
+      <section id="badges" className="card p-5 sm:p-6 scroll-mt-24">
         <div className="flex items-center justify-between mb-4">
           <div>
             <div className="label">Achievements</div>

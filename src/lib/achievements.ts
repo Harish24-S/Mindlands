@@ -269,10 +269,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'self-improver',
     name: 'Self-Improver',
-    description: 'Beat your own personal best ten times.',
+    description: 'Beat a score you already set, ten times.',
     icon: 'trending-up',
     tier: 'silver',
-    check: (s) => s.history.filter((h) => h.isRecord && h.completed && (h.mode.kind === 'level' || h.mode.kind === 'quest')).length >= 10,
+    check: (s) => s.history.filter((h) => (h.beatBest ?? h.isRecord) && h.completed && (h.mode.kind === 'level' || h.mode.kind === 'quest')).length >= 10,
   },
   {
     id: 'steady-hand',

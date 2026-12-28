@@ -16,7 +16,8 @@ import { MODIFIERS, modifierBonus, parseModifiers, type ModifierId } from '@/lib
 import { useSearchParams } from 'react-router-dom'
 import { isEndlessUnlocked, isLevelUnlocked, type RecordOutcome } from '@/lib/progression'
 import { hashString, randomSeed, seedToCode } from '@/lib/random'
-import { LEVELS_PER_GAME, TIER_COLORS, formatScore, titleForPlayerLevel } from '@/lib/scoring'
+import { remixModifiers } from '@/lib/remix'
+import { LEVELS_PER_GAME, TIER_COLORS, formatScore, playerLevelFromXp, titleForPlayerLevel } from '@/lib/scoring'
 import { store, useSave } from '@/lib/store'
 import type { GameId, GameResult, PlayMode } from '@/types'
 import { ACCENT_CLASSES, GAMES } from '@/games/registry'
@@ -65,10 +66,15 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   const [params] = useSearchParams()
   // Modifiers apply to plain level play only (never the shared daily, quests or the warm-up).
   const modsParam = params.get('mods')
+  const remixParam = params.get('remix')
   const modifiers = useMemo(
-    () => (mode.kind === 'level' && !mode.warmup ? parseModifiers(modsParam, gameId, save) : NO_MODS),
+    () => {
+      if (mode.kind !== 'level' || mode.warmup) return NO_MODS
+      const remix = remixModifiers(save, remixParam, gameId)
+      return remix.length ? remix : parseModifiers(modsParam, gameId, save)
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [modsParam, gameId, mode.kind],
+    [modsParam, remixParam, gameId, mode.kind],
   )
   const newModifiers = modifiers.filter((m) => !save.profile.seenModifiers.includes(m))
   const bonus = modifierBonus(modifiers)
@@ -533,7 +539,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
               {mode.kind === 'daily'
                 ? 'Daily'
                 : mode.kind === 'quest'
-                  ? `Quest ${mode.step}/3 · Lv ${level}`
+                  ? `Quest ${mode.step}/${questStep ? save.quests[mode.date].steps.length : mode.step} · Lv ${level}`
                   : mode.kind === 'endless'
                     ? `Stage ${stage}`
                     : mode.warmup
@@ -655,7 +661,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
                   {formatScore(outcome.result.score)}
                 </div>
                 <div className="text-ink-200 text-sm animate-[rise_.5s_var(--ease-out-expo)_.5s_both]">
-                  {outcome.record.isNewRecord ? 'New personal best' : `${Math.round(outcome.result.accuracy * 100)}% accuracy`}
+                  {outcome.record.beatBest ? 'New personal best' : `${Math.round(outcome.result.accuracy * 100)}% accuracy`}
                 </div>
               </StageCover>
             )}
@@ -840,7 +846,9 @@ function CountdownRing({ number, progress }: { number: number | null; progress: 
 
 function celebrate(record: RecordOutcome) {
   if (record.leveledUpTo) {
-    toast.levelUp(record.leveledUpTo, titleForPlayerLevel(record.leveledUpTo))
+    const before = playerLevelFromXp(record.save.stats.totalXp - record.xp.total).title
+    const title = titleForPlayerLevel(record.leveledUpTo)
+    toast.levelUp(record.leveledUpTo, title === before ? null : title)
   }
 }
 

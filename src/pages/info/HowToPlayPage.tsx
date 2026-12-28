@@ -93,16 +93,29 @@ export function HowToPlayPage() {
         (plus a star bonus) once; replays still update your best. Your daily history is kept for streaks and bragging rights — locally, on your device.
       </p>
 
-      <h2>Streaks</h2>
+      <h2>Daily Quest</h2>
       <p>
-        Complete at least one level on consecutive days to build a streak. Miss a day and it resets — nothing else does. Your best streak, active days, stars
-        and achievements are all kept, and several achievements count distinct days rather than consecutive ones.
+        Three to five short games, about five minutes in all, picked from your own history: always the game you&apos;ve gone longest without, at levels that
+        suit you now. Play the steps in any order. Each step adds 40 XP and finishing the quest adds 100.
       </p>
+
+      <h2>Days played</h2>
+      <p>
+        We count every day you complete a level, and that number only goes up. Consecutive days are shown as a run, but missing one costs nothing: levels,
+        stars, XP, achievements and frames are all kept.
+      </p>
+
+      <h2>Emblem frames</h2>
+      <p>
+        Frames change the look of your level badge. You earn them by finishing quests and weekly challenges, playing on different days, clearing levels and
+        reaching higher player levels. Pick one on your <Link to="/profile">profile</Link>.
+      </p>
+
       <h2>Worlds, weekly challenges and sharing</h2>
       <p>
         Each game is a world of four locations (three levels each). Clearing level 3, 6 or 9 opens the next location; nothing is paid for. The Weekly Challenge
-        offers three optional goals, the same for everyone, worth XP and a badge — skipping a week costs nothing. Any level result can be shared as a score card
-        with a challenge code (like FF7-K3Q9Z) that lets a friend play the identical puzzle.
+        offers three optional goals that grow gently as you finish more weeks. All three open the Weekly Remix, a one-off level with a twist. Skipping a week
+        costs nothing. Any level result can be shared as a score card with a challenge code (like FF7-K3Q9Z) that lets a friend play the identical puzzle.
       </p>
 
       <h2>Endless mode</h2>

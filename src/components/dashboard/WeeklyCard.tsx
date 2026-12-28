@@ -7,8 +7,7 @@ import { WEEKLY_BONUS_XP, WEEKLY_GOAL_XP, ensureWeekly, formatWeekRange, weekSta
 import { ShareButton } from '@/components/common/ShareButton'
 
 /**
- * This week's three optional goals. Same goals for everyone; progress is the
- * player's own. No countdown, no "last chance" — just the week's date range.
+ * This week's three optional goals. Progress is the player's own. No countdown, no "last chance" — just the week's date range.
  */
 export function WeeklyCard({ className, compact = false }: { className?: string; compact?: boolean }) {
   const save = useSave()
@@ -78,7 +77,7 @@ export function WeeklyCard({ className, compact = false }: { className?: string;
 
         <div className="mt-4 flex items-center justify-between gap-3 flex-wrap">
           <p className="text-xs text-ink-300 flex items-center gap-1.5">
-            <Trophy size={12} className="text-amber-300" /> All three: +{WEEKLY_BONUS_XP} XP and the Weekly Challenger badge. Entirely optional.
+            <Trophy size={12} className="text-amber-300" /> All three: +{WEEKLY_BONUS_XP} XP and the Weekly Remix. Entirely optional.
           </p>
           {all ? (
             <ShareButton
@@ -93,9 +92,9 @@ export function WeeklyCard({ className, compact = false }: { className?: string;
               }}
             />
           ) : (
-            !compact && (
+            compact && (
               <Link to="/progress#weekly" className="text-sm text-cyan-300 hover:underline underline-offset-4">
-                Past weeks
+                Details
               </Link>
             )
           )}

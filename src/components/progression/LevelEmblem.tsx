@@ -1,9 +1,26 @@
 import { useId } from 'react'
 import { cn } from '@/lib/cn'
+import { activeFrame, type FrameDef } from '@/lib/frames'
+import { useSave } from '@/lib/store'
 
 /** The player's level as a hexagonal badge; the outline fills as XP approaches the next level. */
-export function LevelEmblem({ level, progress, size = 76, className }: { level: number; progress: number; size?: number; className?: string }) {
+export function LevelEmblem({
+  level,
+  progress,
+  size = 76,
+  className,
+  frame,
+}: {
+  level: number
+  progress: number
+  size?: number
+  className?: string
+  /** Show a particular frame instead of the player's own. */
+  frame?: FrameDef
+}) {
   const id = useId()
+  const save = useSave()
+  const f = frame ?? activeFrame(save)
   const hex = 'M50 5 L89 27.5 V72.5 L50 95 L11 72.5 V27.5Z'
   return (
     <span
@@ -15,15 +32,15 @@ export function LevelEmblem({ level, progress, size = 76, className }: { level: 
       <svg viewBox="0 0 100 100" className="absolute inset-0" aria-hidden="true">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#9b7bff" />
-            <stop offset="100%" stopColor="#4a4fe0" />
+            <stop offset="0%" stopColor={f.core[0]} />
+            <stop offset="100%" stopColor={f.core[1]} />
           </linearGradient>
         </defs>
         <path d={hex} fill="none" stroke="rgb(255 255 255 / 0.14)" strokeWidth="7" strokeLinejoin="round" />
         <path
           d={hex}
           fill="none"
-          stroke="#fbbf24"
+          stroke={f.ring}
           strokeWidth="7"
           strokeLinejoin="round"
           strokeLinecap="round"

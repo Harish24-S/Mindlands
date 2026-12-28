@@ -1,21 +1,24 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Clock, Lock, Map as MapIcon, Play, Share2, Sparkles } from 'lucide-react'
+import { Check, Clock, Map as MapIcon, Play, Share2, Sparkles } from 'lucide-react'
 import { Stars } from '@/components/common/Stars'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useShare } from '@/hooks/useShare'
 import { cn } from '@/lib/cn'
 import { formatDateLong, todayKey } from '@/lib/dailyChallenge'
-import { QUEST_BONUS_XP, QUEST_STEP_XP, questProgress, questStreak } from '@/lib/quest'
-import { TIER_COLORS, formatScore } from '@/lib/scoring'
+import { QUEST_BONUS_XP, QUEST_STEP_XP, STEP_OVERHEAD_MS, questMinutes, questProgress, questStreak, questSummary, questsCompleted } from '@/lib/quest'
+import { TIER_COLORS, formatPct, formatScore } from '@/lib/scoring'
 import { store, useSave } from '@/lib/store'
 import { ACCENT_CLASSES, GAMES } from '@/games/registry'
+import { estimateLevelMs } from '@/games/levels'
 import type { LevelConfigBase } from '@/games/types'
+
+const formatStepTime = (ms: number) => (ms < 75_000 ? 'about 1 min' : `about ${Math.round(ms / 30_000) / 2} min`)
 
 export function QuestPage() {
   usePageMeta({
     title: 'Daily Quest',
-    description: 'Your personalised Daily Quest: three short brain challenges chosen from your own play history, about five minutes a day.',
+    description: 'Your personalised Daily Quest: a few short brain games chosen from your own play history, about five minutes in all.',
     path: '/quest',
     noIndex: true,
   })
@@ -29,8 +32,8 @@ export function QuestPage() {
   if (!quest) return null
   const prog = questProgress(quest)
   const streak = questStreak(save, today)
-  const totalScore = quest.steps.reduce((a, s) => a + (s.score ?? 0), 0)
-  const completedQuests = Object.values(save.quests).filter((q) => q.completedAt).length
+  const sum = questSummary(save, quest)
+  const completedQuests = questsCompleted(save)
 
   return (
     <div className="grid gap-6 max-w-3xl mx-auto stagger">
@@ -45,11 +48,12 @@ export function QuestPage() {
             <span className="text-xs text-ink-300">{formatDateLong(today)}</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white mt-3">
-            {prog.complete ? 'Quest complete — see you tomorrow' : prog.done === 0 ? 'Three challenges, built for you' : `${prog.total - prog.done} to go`}
+            {prog.complete ? 'Quest complete' : prog.done === 0 ? `${prog.total} short games, built for you` : `${prog.total - prog.done} to go`}
           </h1>
           <p className="text-ink-200 mt-2 max-w-xl">
-            Picked from your own history: a skill you've neglected, one to push, and one for variety. About five minutes. New every day, never the same sequence
-            twice in a row.
+            {prog.complete
+              ? 'That’s everything for today. A different mix arrives tomorrow.'
+              : `Picked from your own history. About ${questMinutes(quest)} minutes in all. Play the steps in any order, or stop whenever you like.`}
           </p>
           <div className="mt-5 flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2">
@@ -66,7 +70,7 @@ export function QuestPage() {
                 {prog.done}/{prog.total}
               </span>
             </div>
-            <span className="chip border-amber-400/30 bg-amber-400/10 text-amber-300">🔥 {streak} quest streak</span>
+            {streak > 1 && <span className="chip border-amber-400/30 bg-amber-400/10 text-amber-300">🔥 {streak} days in a row</span>}
             <span className="chip border-white/10 bg-white/[0.04] text-ink-200 normal-case tracking-normal">
               +{QUEST_STEP_XP} XP / step · +{QUEST_BONUS_XP} bonus
             </span>
@@ -80,24 +84,42 @@ export function QuestPage() {
             </Link>
           )}
           {prog.complete && (
-            <div className="mt-6 flex flex-wrap gap-3 items-center">
-              <div className="font-display text-2xl font-bold text-white">
-                {formatScore(totalScore)} <span className="text-sm text-ink-300 font-sans font-medium">quest points</span>
+            <>
+              <dl className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="What you earned">
+                {[
+                  ['Quest score', formatScore(sum.score)],
+                  ['Stars', `${sum.stars}/${sum.maxStars}`],
+                  ['XP earned', `+${formatScore(sum.xp)}`],
+                  sum.bests > 0 ? ['Bests beaten', String(sum.bests)] : ['Accuracy', sum.accuracy === null ? '—' : formatPct(sum.accuracy)],
+                ].map(([k, v]) => (
+                  <div key={k} className="glass rounded-2xl p-3.5">
+                    <dt className="text-sm text-ink-200">{k}</dt>
+                    <dd className="font-display text-2xl font-extrabold text-white tabular-nums mt-0.5">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-5 flex flex-wrap gap-3 items-center">
+                <Link to="/" className="btn-primary">
+                  <Check size={16} /> Done for today
+                </Link>
+                <Link to="/worlds" className="btn-secondary">
+                  Play something else
+                </Link>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() =>
+                    share({
+                      title: 'Mindlands Daily Quest',
+                      text: `Daily Quest ${today} done — ${quest.steps.map((s) => `${GAMES[s.gameId].name} ${'★'.repeat(s.stars)}`).join(', ')} · ${formatScore(sum.score)} points.`,
+                      url: window.location.origin,
+                    })
+                  }
+                >
+                  <Share2 size={16} /> {copied ? 'Copied!' : 'Share'}
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() =>
-                  share({
-                    title: 'Mindlands Daily Quest',
-                    text: `Daily Quest ${today} done — ${quest.steps.map((s) => `${GAMES[s.gameId].name} ${'★'.repeat(s.stars)}`).join(', ')} · ${formatScore(totalScore)} pts. ${streak}-day quest streak.`,
-                    url: window.location.origin,
-                  })
-                }
-              >
-                <Share2 size={16} /> {copied ? 'Copied!' : 'Share'}
-              </button>
-            </div>
+            </>
           )}
         </div>
       </header>
@@ -113,7 +135,6 @@ export function QuestPage() {
           const cfg = game.getLevel(step.level) as LevelConfigBase
           const done = Boolean(step.completedAt)
           const isNext = prog.nextStep === i + 1
-          const lockedStep = !done && !isNext
           const Icon = game.icon
           const body = (
             <>
@@ -122,10 +143,9 @@ export function QuestPage() {
                   className={cn(
                     'relative size-14 rounded-2xl flex items-center justify-center shrink-0 text-white bg-gradient-to-br',
                     done ? 'from-emerald-400 to-cyan-500' : accent.gradient,
-                    lockedStep && 'opacity-60 saturate-50',
                   )}
                 >
-                  {done ? <Check size={26} strokeWidth={3} /> : lockedStep ? <Lock size={22} /> : <Icon size={26} />}
+                  {done ? <Check size={26} strokeWidth={3} /> : <Icon size={26} />}
                   <span className="absolute -top-2 -left-2 size-6 rounded-full bg-ink-800 border border-white/15 text-[11px] font-bold flex items-center justify-center">
                     {i + 1}
                   </span>
@@ -153,8 +173,8 @@ export function QuestPage() {
                       <Play size={14} className="fill-white" /> Play
                     </span>
                   ) : (
-                    <span className="text-xs text-ink-400 inline-flex items-center gap-1">
-                      <Clock size={12} /> ~90s
+                    <span className="text-sm text-ink-200 inline-flex items-center gap-1 whitespace-nowrap">
+                      <Clock size={13} /> {formatStepTime(estimateLevelMs(step.gameId, step.level) + STEP_OVERHEAD_MS)}
                     </span>
                   )}
                 </div>
@@ -180,7 +200,9 @@ export function QuestPage() {
                   {body}
                 </Link>
               ) : (
-                <div className="card p-4 opacity-70">{body}</div>
+                <Link to={`/play/${step.gameId}/quest?date=${today}&step=${i + 1}`} className="card card-hover block p-4">
+                  {body}
+                </Link>
               )}
             </li>
           )
@@ -191,19 +213,21 @@ export function QuestPage() {
         <div>
           <div className="label">How steps are chosen</div>
           <p className="text-ink-300 mt-1">
-            Least-practised skill first, then the game you're ready to push, then one for variety — all from your local history.
+            Always the game you've gone longest without, then a mix that adds up to about five minutes. The same line-up never returns within a week.
           </p>
         </div>
         <div>
           <div className="label">How levels are chosen</div>
-          <p className="text-ink-300 mt-1">Each step uses your recommended level for that game: three clean runs step you up, a rough patch steps you back.</p>
+          <p className="text-ink-300 mt-1">
+            A level you know may open the quest. The rest sit at your current level: three clean runs step you up, a rough patch steps you back.
+          </p>
         </div>
         <div>
           <div className="label">Your record</div>
           <p className="text-ink-300 mt-1">
-            <span className="text-white font-semibold">{completedQuests}</span> quest{completedQuests === 1 ? '' : 's'} completed · best streak counted in{' '}
-            <Link to="/profile" className="text-cyan-300 hover:underline underline-offset-4">
-              your profile
+            <span className="text-white font-semibold">{completedQuests}</span> quest{completedQuests === 1 ? '' : 's'} completed. Finish five for the Trail{' '}
+            <Link to="/profile#frames" className="text-cyan-300 hover:underline underline-offset-4">
+              emblem frame
             </Link>
             .
           </p>

@@ -1,6 +1,6 @@
 import type { GameId, GameResult, HistoryEntry, SaveData } from '@/types'
 import { evaluateAchievements, type AchievementContext } from './achievements'
-import { addDays, daysBetween, todayKey } from './dailyChallenge'
+import { addDays, dayOf, daysBetween, todayKey } from './dailyChallenge'
 import { calcLevelXp, calcStars, DAILY_XP, ENDLESS_STAGE_XP, LEVELS_PER_GAME, playerLevelFromXp, type XpBreakdown } from './scoring'
 import { QUEST_BONUS_XP, QUEST_STEP_XP } from './quest'
 import { recordSession, type Decision } from './difficulty'
@@ -11,7 +11,10 @@ export interface RecordOutcome {
   save: SaveData
   stars: 0 | 1 | 2 | 3
   xp: XpBreakdown
+  /** Highest score so far, including the very first one. */
   isNewRecord: boolean
+  /** Beat a score that was already there. Only this counts as a personal best. */
+  beatBest: boolean
   previousBest: number
   unlockedAchievements: string[]
   leveledUpTo: number | null
@@ -64,7 +67,10 @@ function updateStreak(save: SaveData, date: string): { streak: number; extended:
   }
   s.lastPlayedDate = date
   s.bestStreak = Math.max(s.bestStreak, s.currentStreak)
-  if (!s.activeDates.includes(date)) s.activeDates = [...s.activeDates, date].slice(-60)
+  if (!s.activeDates.includes(date)) {
+    s.activeDates = [...s.activeDates, date].slice(-60)
+    s.daysPlayed += 1
+  }
   return { streak: s.currentStreak, extended: true }
 }
 
@@ -245,6 +251,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
   let streakInfo = { streak: effectiveStreak(save, date), extended: false }
   if (result.completed) streakInfo = updateStreak(save, date)
 
+  const beatBest = isNewRecord && previousBest > 0
   const entry: HistoryEntry = {
     id: `${now.getTime().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
     at: iso,
@@ -257,6 +264,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
     timeMs: result.timeMs,
     completed: result.completed,
     isRecord: isNewRecord,
+    beatBest,
     correct: result.correct,
     incorrect: result.incorrect,
     modifiers: result.extras?.modifierCount ?? 0,
@@ -267,7 +275,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
   let weekly: RecordOutcome['weekly']
   {
     const week = weekStart(date)
-    const rec = { ...ensureWeekly(save, week), awarded: ensureWeekly(save, week).awarded.slice() }
+    const rec = { ...ensureWeekly(prev, week), awarded: ensureWeekly(prev, week).awarded.slice() }
     const progress = weeklyProgress(save, week, rec)
     const newly = progress.filter((g) => g.done && !rec.awarded.includes(g.goal.id))
     let wxp = 0
@@ -286,6 +294,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
     if (newly.length || completedWeek || !save.weekly[week]) save.weekly[week] = rec
     if (wxp) {
       save.stats.totalXp += wxp
+      entry.xp += wxp
       xp = { ...xp, total: xp.total + wxp, weeklyBonus: wxp }
     }
     if (newly.length) weekly = { goalsDone: newly.map((g) => g.title), xp: wxp, completedWeek }
@@ -309,7 +318,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
     isEndless: result.mode.kind === 'endless',
     endlessStage: result.extras?.stagesCleared,
     modifierCount: result.extras?.modifierCount ?? 0,
-    isRecord: isNewRecord,
+    isRecord: beatBest,
   }
   const unlockedAchievements = evaluateAchievements(save, ctx)
   for (const id of unlockedAchievements) save.achievements[id] = iso
@@ -348,6 +357,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
     stars,
     xp,
     isNewRecord,
+    beatBest,
     previousBest,
     unlockedAchievements,
     leveledUpTo: afterLevel > beforeLevel ? afterLevel : null,
@@ -367,13 +377,14 @@ export function weeklySummary(save: SaveData, today = todayKey()) {
   for (let i = 6; i >= 0; i--) {
     const date = addDays(today, -i)
     const label = new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'narrow' })
-    const entries = save.history.filter((h) => h.at.slice(0, 10) === date)
+    const entries = save.history.filter((h) => dayOf(h.at) === date)
     days.push({ date, label, plays: entries.length, xp: entries.reduce((a, h) => a + h.xp, 0), active: entries.length > 0 })
   }
   const totalPlays = days.reduce((a, d) => a + d.plays, 0)
   const totalXp = days.reduce((a, d) => a + d.xp, 0)
   const activeDays = days.filter((d) => d.active).length
-  return { days, totalPlays, totalXp, activeDays }
+  const minutes = Math.round(save.history.filter((h) => dayOf(h.at) >= days[0].date).reduce((a, h) => a + h.timeMs, 0) / 60_000)
+  return { days, totalPlays, totalXp, activeDays, minutes }
 }
 
 export function categoryPerformance(save: SaveData) {

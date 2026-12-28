@@ -124,10 +124,13 @@ Every sound is synthesised in the browser with the Web Audio API: no audio files
 ## Personalisation layer (all local, deterministic)
 
 - **Adaptive difficulty** (`src/lib/adaptive.ts`): each game has a recommended level derived from the last three runs at the most recently played level — three 3★ runs step up (if unlocked), under 60% accuracy or two failures step back. The rule is shown to the player on the Profile page; there are no hidden "brain scores".
-- **Daily Quest** (`src/lib/quest.ts`, `/quest`): three ~90 s steps generated once per day from `hash(date + profile seed)` and the player's own history: least-practised game → game ready to step up (else strongest) → a weighted-variety pick, shuffled per day and guaranteed not to repeat yesterday's sequence. Steps use the recommended level (level 1 for brand-new players). Rewards: normal level XP + 40 XP per step + 100 XP on completing all three, once per day; quest steps also count toward level unlocks and stars.
+- **Daily Quest** (`src/lib/quest.ts`, `/quest`): three to five short games, about five minutes, generated once per day from `hash(date + profile seed)` and the player's history. Every sensible line-up is scored: it always includes the game that has gone longest without a play, favours games played less this week, opens with a familiar level, lands near five minutes (`src/games/levels.ts` estimates each level from its own rounds and timers) and never repeats a line-up within seven days. Steps can be played in any order. Rewards: normal level XP + 40 XP per step + 100 XP for finishing. The summary (`questSummary`) adds up recorded plays only.
+- **Next-game picks** (`src/lib/recommend.ts`): one pick per game from plain rules (unexplored, step up, easier round, near a badge, beat your best, missing this week, not played lately, Endless, continue). Each pick carries the recorded fact behind it, which the UI always shows. Same save + same day = same picks. Used by the dashboard hero, "Picked for you" and the results screen.
 - **Shared Daily Challenge** (`/daily`) is separate and unchanged: same puzzle for everyone on a date.
 - **Player profile** (`/profile`): auto-generated local handle (editable), games played, accuracy and average score per game, bests, most-played / least-practised, recommended levels, recent activity.
-- **First-time flow**: "Play now" → `/play/focus-finder/1?warmup=1`, a trimmed ~60 s level; the first results screen shows a one-time welcome card explaining adaptation and linking to the quest. Instructions appear at the point of play the first time per game; after that they're skipped (toggle in Settings) and a help button in the game shows them again.
+- **First-time flow**: "Play now" → `/play/focus-finder/1?warmup=1`, a trimmed ~60 s level → results with two unexplored games and what's new tomorrow. The dashboard opens up in stages (`homeStage`: `new` → `early` after one round → `full` after four) so nobody sees empty panels.
+- **Coming back** (`src/lib/returning.ts`): greeting, "New since your last visit" (badges, locations, frames, Remix; shown once, marked by `profile.seenAt`), and a one-tap way back in. No popups, no mention of missed days.
+- **Between games**: results show a personal best only when an earlier score was beaten, offer other games, total up the session, and say when it's a good place to stop. Nothing starts by itself.
 
 ## Progression & retention layer (all local, no accounts)
 
@@ -135,7 +138,9 @@ Every sound is synthesised in the browser with the Web Audio API: no audio files
 
 **Achievements** (`src/lib/achievements.ts`) — 32 badges, all checked against the real save: world explorers (one per world + World Explorer + Cartographer), consistency (Five-Day Explorer and Regular count *distinct* days, not streaks), Weekly Challenger / Weekly Regular, Twist Taster (modifier clear), Self-Improver (10 personal bests), Steady Hand (5 sessions ≥90%), Daily Regular. Badges are SVG shields with bronze/silver/gold metals and can be shared as cards.
 
-**Weekly challenges** (`src/lib/weekly.ts`) — three optional goals per ISO week (Monday start), chosen deterministically from a 13-goal pool with one goal per family so weeks feel different. Progress is counted from `history` entries inside the week (which now store `correct`, `incorrect` and `modifiers`). Each goal awards 40 XP once; all three award a 120 XP bonus once; records live in `save.weekly`. No countdown, no penalty for skipping.
+**Weekly challenges** (`src/lib/weekly.ts`) — three optional goals per week (Monday start) from a 14-goal pool, one per family, never repeating last week's. Targets have three tiers (first week, after one finished week, after four) and goals a player can't reach yet are left out. Each goal awards 40 XP once; all three add 120 XP and open the **Weekly Remix** (`src/lib/remix.ts`), a seeded level with a borrowed modifier that stays open once earned. No countdown, no penalty for skipping.
+
+**Emblem frames** (`src/lib/frames.ts`) — seven cosmetic looks for the level badge, earned from weekly challenges, quests, days played, levels cleared and player level. Ownership is worked out from the save, so it can't drift; the choice is stored in `profile.frame`.
 
 **Personal progress** (`src/lib/trends.ts`, Profile & Progress pages) — accuracy sparkline of the last 12 sessions per game, improvement of the last five sessions against the five before (null until ten sessions exist — the UI says how many more are needed rather than guessing), personal bests with their world location, recently completed dailies/quests/weeks, and the existing weekly activity strip. Nothing is estimated.
 
@@ -143,7 +148,9 @@ Every sound is synthesised in the browser with the Web Audio API: no audio files
 
 **Healthy engagement** — no notifications, no email, no countdown timers outside gameplay, no "last chance" copy. Streak messaging is neutral ("rest days are fine, your progress stays"); several achievements reward distinct days precisely so a missed day costs nothing. See the FAQ entries on streaks and notifications.
 
-Schema is now **v4** (`weekly` map + richer history); older saves migrate in `sanitizeSave`. History keeps 400 entries so a busy week is fully countable.
+**Dates**: timestamps are stored in UTC and always bucketed with `dayOf()` (the player's local day). **Days played** only ever goes up and is what the UI leads with; a run of consecutive days is secondary and shown only from two days.
+
+Schema is now **v5** (adds `stats.daysPlayed`, `history[].beatBest`, `profile.frame/seenAt/seenFrames`); older saves migrate in `sanitizeSave`. History keeps 400 entries so a busy week is fully countable.
 
 ## Game session: focus, viewport and input
 
@@ -202,6 +209,7 @@ Automated, repeatable checks (all passing at the time of writing):
 
 ## Testing done
 
+- `src/__tests__/engagement.test.ts` — recommendations (open levels only, one per game, deterministic, quoted facts match the save), quest length and non-repetition across 40 days at several skill levels, weekly tiers and reachability, Remix gating, first score vs beaten best, local-day bucketing, XP ledger = total, days-played migration, frames, what's new, sessions. The suite passes in UTC, Asia/Kolkata and America/Los_Angeles.
 - `src/__tests__/retention.test.ts` — worlds gating, nearest-unlock logic, explorer achievements, weekly determinism/family variety/Monday weeks/every goal counter/XP-once + bonus-once + save round-trip, trend thresholds, personal bests & recent challenges, challenge-code round-trip, share text, achievement id uniqueness and empty-save safety, distinct-day badge, modifier badge.
 
 - `npm test`: 21 unit tests — seeded RNG, scoring/XP rules, player-level curve, daily determinism, storage sanitisation & import, progression (unlocks, duplicate-reward prevention, streaks, daily XP once/day), and generator validity for all four games (3,000+ Pattern Pulse puzzles checked for exactly one valid answer among distinct options; Focus Finder grids full with exact target marking; Memory Matrix sequences; Switch Sprint trials with a unique correct button).

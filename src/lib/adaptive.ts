@@ -1,6 +1,6 @@
 import type { GameId, HistoryEntry, SaveData } from '@/types'
 import { GAME_IDS } from '@/types'
-import { daysBetween, todayKey } from './dailyChallenge'
+import { dayOf, daysBetween, todayKey } from './dailyChallenge'
 import { highestUnlockedLevel, levelKey } from './progression'
 import { LEVELS_PER_GAME } from './scoring'
 
@@ -92,7 +92,7 @@ export function gameProfile(save: SaveData, gameId: GameId, today = todayKey()):
     levelsDone,
     stars,
     lastPlayedAt: last,
-    daysSincePlayed: last ? daysBetween(last.slice(0, 10), today) : null,
+    daysSincePlayed: last ? daysBetween(dayOf(last), today) : null,
     recommended: recommendedLevel(save, gameId),
   }
 }

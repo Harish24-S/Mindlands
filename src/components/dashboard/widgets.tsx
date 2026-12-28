@@ -6,8 +6,8 @@ import { ShareButton } from '@/components/common/ShareButton'
 import { ACHIEVEMENTS } from '@/lib/achievements'
 import { achievementProgress, closestAchievements } from '@/lib/achievementProgress'
 import { cn } from '@/lib/cn'
-import { effectiveStreak, weeklySummary } from '@/lib/progression'
-import { formatScore, playerLevelFromXp } from '@/lib/scoring'
+import { weeklySummary } from '@/lib/progression'
+import { formatScore, nextTitle, playerLevelFromXp } from '@/lib/scoring'
 import { useSave } from '@/lib/store'
 import { GAMES } from '@/games/registry'
 import type { HistoryEntry } from '@/types'
@@ -40,6 +40,7 @@ export function StatTile({
 export function PlayerLevelCard() {
   const save = useSave()
   const lvl = playerLevelFromXp(save.stats.totalXp)
+  const title = nextTitle(lvl.level)
   return (
     <div className="card p-5 sm:p-6 relative overflow-hidden">
       <div className="absolute -top-10 -left-10 size-40 rounded-full bg-violet-500/20 blur-3xl" aria-hidden="true" />
@@ -73,6 +74,7 @@ export function PlayerLevelCard() {
           <div className="font-display text-xl font-bold text-white">{lvl.title}</div>
           <div className="text-xs text-ink-300 tabular-nums mt-0.5">
             {formatScore(lvl.current)} / {formatScore(lvl.needed)} XP to level {lvl.level + 1}
+            {title && ` · ${title.name} at level ${title.level}`}
           </div>
           <ProgressBar value={lvl.progress} size="sm" className="mt-2" label="XP progress" />
         </div>
@@ -87,8 +89,8 @@ export function PlayerLevelCard() {
           <div className="text-ink-400 uppercase tracking-wider text-[10px]">Completed</div>
         </div>
         <div className="rounded-xl bg-white/[0.04] py-2">
-          <div className="font-display font-bold text-white text-base tabular-nums">🔥 {effectiveStreak(save)}</div>
-          <div className="text-ink-400 uppercase tracking-wider text-[10px]">Day streak</div>
+          <div className="font-display font-bold text-white text-base tabular-nums">{save.stats.daysPlayed}</div>
+          <div className="text-ink-400 uppercase tracking-wider text-[10px]">Days played</div>
         </div>
       </div>
     </div>
@@ -103,14 +105,15 @@ export function WeeklyChart() {
     <div className="card p-5 sm:p-6 flex flex-col">
       <div className="flex items-center justify-between">
         <div>
-          <div className="label">This week</div>
+          <div className="label">Last 7 days</div>
           <div className="font-display text-xl font-bold text-white">
             {w.activeDays} active day{w.activeDays === 1 ? '' : 's'}
           </div>
         </div>
         <div className="text-right text-xs text-ink-300">
           <div>
-            <span className="text-white font-semibold">{w.totalPlays}</span> plays
+            <span className="text-white font-semibold">{w.totalPlays}</span> {w.totalPlays === 1 ? 'play' : 'plays'}
+            {w.minutes > 0 && <> · {w.minutes} min</>}
           </div>
           <div>
             <span className="text-white font-semibold">{formatScore(w.totalXp)}</span> XP
@@ -214,7 +217,7 @@ export function HistoryList({ entries, emptyText = 'No games yet — your recent
       {entries.map((h) => {
         const g = GAMES[h.gameId]
         const Icon = g.icon
-        const label = h.mode.kind === 'level' ? `Level ${h.mode.level}` : h.mode.kind === 'endless' ? 'Endless' : 'Daily'
+        const label = h.mode.kind === 'level' ? `Level ${h.mode.level}` : h.mode.kind === 'endless' ? 'Endless' : h.mode.kind === 'quest' ? 'Quest' : 'Daily'
         return (
           <li key={h.id} className="py-2.5 flex items-center gap-3">
             <span className={cn('game-icon size-10 !rounded-xl', `accent-${g.accent}`)}>
@@ -223,7 +226,7 @@ export function HistoryList({ entries, emptyText = 'No games yet — your recent
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold text-white truncate">
                 {g.name} <span className="text-ink-400 font-normal">· {label}</span>
-                {h.isRecord && <span className="ml-2 text-[10px] uppercase tracking-wider text-amber-300 font-bold">Best</span>}
+                {(h.beatBest ?? h.isRecord) && <span className="ml-2 text-[10px] uppercase tracking-wider text-amber-300 font-bold">Best</span>}
               </div>
               <div className="text-xs text-ink-400">
                 {new Date(h.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} ·{' '}

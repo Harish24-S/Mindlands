@@ -133,17 +133,16 @@ export function AppShell() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            {!inGame && (
+            {!inGame && save.stats.totalPlays > 0 && (
               <div className="hidden sm:flex items-center gap-2 mr-1">
                 <span className="chip border-violet-400/30 bg-violet-500/10 text-violet-300" title="Player level">
                   Lv {lvl.level}
                 </span>
-                <span
-                  className={cn('chip', streak > 0 ? 'border-amber-400/30 bg-amber-400/10 text-amber-300' : 'border-white/10 bg-white/[0.04] text-ink-300')}
-                  title="Daily streak"
-                >
-                  🔥 {streak}
-                </span>
+                {streak > 1 && (
+                  <span className="chip border-amber-400/30 bg-amber-400/10 text-amber-300" title="Days in a row">
+                    🔥 {streak}
+                  </span>
+                )}
               </div>
             )}
             <button
@@ -198,10 +197,12 @@ export function AppShell() {
                 <n.icon size={18} /> {n.label}
               </NavLink>
             ))}
-            <div className="flex gap-2 px-2 pt-2">
-              <span className="chip border-violet-400/30 bg-violet-500/10 text-violet-300">Lv {lvl.level}</span>
-              <span className="chip border-amber-400/30 bg-amber-400/10 text-amber-300">🔥 {streak} day streak</span>
-            </div>
+            {save.stats.totalPlays > 0 && (
+              <div className="flex gap-2 px-2 pt-2">
+                <span className="chip border-violet-400/30 bg-violet-500/10 text-violet-300">Lv {lvl.level}</span>
+                {streak > 1 && <span className="chip border-amber-400/30 bg-amber-400/10 text-amber-300">🔥 {streak} days in a row</span>}
+              </div>
+            )}
           </div>
         </nav>
       </header>

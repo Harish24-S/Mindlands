@@ -1,14 +1,14 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Flame } from 'lucide-react'
+import { ArrowRight, CalendarDays } from 'lucide-react'
 import { ProgressBar } from '@/components/common/ProgressBar'
 import { CountUp } from '@/components/common/CountUp'
 import { LevelEmblem } from '@/components/progression/LevelEmblem'
 import { playerSummary } from '@/lib/adaptive'
 import { cn } from '@/lib/cn'
+import { nextFrame } from '@/lib/frames'
 import { effectiveStreak } from '@/lib/progression'
 import { formatPct, formatScore, playerLevelFromXp } from '@/lib/scoring'
 import { useSave } from '@/lib/store'
-import { GAMES } from '@/games/registry'
 
 /** Who you are and how close the next level is. */
 export function ProfileCard({ className }: { className?: string }) {
@@ -16,7 +16,7 @@ export function ProfileCard({ className }: { className?: string }) {
   const lvl = playerLevelFromXp(save.stats.totalXp)
   const summary = playerSummary(save)
   const streak = effectiveStreak(save)
-  const focus = summary.leastPractised
+  const frame = nextFrame(save)
   return (
     <section className={cn('card p-5 sm:p-6 flex flex-col', className)} aria-label="Your profile">
       <div className="flex items-center gap-4">
@@ -24,8 +24,9 @@ export function ProfileCard({ className }: { className?: string }) {
         <div className="min-w-0 flex-1">
           <div className="font-display text-xl font-extrabold text-white truncate">{save.profile.name}</div>
           <div className="text-sm text-ink-200">{lvl.title}</div>
-          <div className={cn('mt-1.5 flex items-center gap-1.5 text-sm font-semibold', streak > 0 ? 'text-amber-300' : 'text-ink-300')}>
-            <Flame size={16} className={cn(streak > 0 && 'fill-amber-400/60')} /> {streak} day streak
+          <div className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-amber-300">
+            <CalendarDays size={16} /> {save.stats.daysPlayed} {save.stats.daysPlayed === 1 ? 'day' : 'days'} played
+            {streak > 1 && <span className="text-ink-200 font-normal">· {streak} in a row</span>}
           </div>
         </div>
       </div>
@@ -57,17 +58,9 @@ export function ProfileCard({ className }: { className?: string }) {
         </div>
       </dl>
 
-      {focus && (
+      {frame && (
         <p className="mt-4 text-sm text-ink-200">
-          {focus.plays === 0 ? (
-            <>
-              You haven't tried <strong className="text-white">{GAMES[focus.gameId].name}</strong> yet. It's in today's quest.
-            </>
-          ) : (
-            <>
-              <strong className="text-white">{GAMES[focus.gameId].name}</strong> could use some practice. Today's quest brings it back.
-            </>
-          )}
+          Next emblem frame: <strong className="text-white">{frame.def.name}</strong>. {frame.def.how} ({formatScore(frame.value)}/{frame.def.target}).
         </p>
       )}
       <Link to="/profile" className="btn-ghost mt-auto self-start -ml-3 text-sm">

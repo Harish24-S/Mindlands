@@ -37,7 +37,7 @@ export function FaqPage() {
     },
     {
       q: 'Why did my streak reset?',
-      a: 'Streaks count consecutive calendar days with at least one completed level. Missing a full day resets the count to zero — and that is fine. Your best streak, your active-day count, your levels, stars and achievements all stay exactly as they were. Several achievements (Five-Day Explorer, Regular) count distinct days, not consecutive ones, precisely so a rest day never costs you anything.',
+      a: 'Streaks count consecutive calendar days with at least one completed level. Missing a full day resets the count to zero — and that is fine. The site leads with your total days played, which never goes down. Your best run, levels, stars and achievements all stay exactly as they were. Several achievements (Five-Day Explorer, Regular) count distinct days, not consecutive ones, precisely so a rest day never costs you anything.',
     },
     {
       q: 'Does Mindlands send notifications or reminders?',

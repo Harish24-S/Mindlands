@@ -77,8 +77,8 @@ describe('worlds', () => {
 
 describe('weekly challenges', () => {
   it('is deterministic per week, three goals from distinct families', () => {
-    const a = buildWeeklyGoals('2026-12-21')
-    const b = buildWeeklyGoals('2026-12-21')
+    const a = buildWeeklyGoals('2026-12-21', createEmptySave())
+    const b = buildWeeklyGoals('2026-12-21', createEmptySave())
     expect(a).toEqual(b)
     expect(a).toHaveLength(3)
     const fams = a.map((g) => WEEKLY_GOAL_MAP[g.id].family)
@@ -87,7 +87,7 @@ describe('weekly challenges', () => {
     const weeks = Array.from({ length: 12 }, (_, i) => `2026-${String(1 + Math.floor(i / 4)).padStart(2, '0')}-${String(5 + (i % 4) * 7).padStart(2, '0')}`)
     const sets = new Set(
       weeks.map((w) =>
-        buildWeeklyGoals(weekStart(w))
+        buildWeeklyGoals(weekStart(w), createEmptySave())
           .map((g) => g.id)
           .join('|'),
       ),
@@ -124,9 +124,10 @@ describe('weekly challenges', () => {
     const counts = Object.fromEntries(WEEKLY_GOAL_DEFS.map((g) => [g.id, g.count(entries, s, week)]))
     expect(counts['rounds-memory-matrix']).toBe(5)
     expect(counts['all-four']).toBe(4)
-    expect(counts['three-worlds']).toBe(3)
+    expect(counts['three-worlds']).toBe(4) // capped at the target when shown
     expect(counts['perfect-three']).toBe(10)
-    expect(counts['best-three']).toBeGreaterThanOrEqual(3)
+    expect(counts['best-three']).toBe(2) // only the two improved scores, not the eight first ones
+    expect(counts['stars-many']).toBe(30)
     expect(counts['modifier-two']).toBe(2)
     expect(counts['four-days']).toBe(1)
     expect(counts['daily-two']).toBe(0)
@@ -149,7 +150,7 @@ describe('weekly challenges', () => {
       bonusAwarded: false,
     }
     const o1 = recordResult(s, result({ gameId: 'focus-finder', mode: { kind: 'level', level: 1 } }), new Date(`${day}T10:00:00`))
-    expect(o1.weekly?.goalsDone).toEqual(['Achieve 1 perfect rounds'])
+    expect(o1.weekly?.goalsDone).toEqual(['Finish 1 perfect round'])
     expect(o1.weekly?.xp).toBe(WEEKLY_GOAL_XP)
     s = o1.save
     const xpBefore = s.stats.totalXp

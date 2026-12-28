@@ -27,8 +27,8 @@ export const toast = {
     if (!a) return
     toast.push({ kind: 'achievement', title: 'Achievement unlocked', body: a.name, achievementId: id })
   },
-  levelUp(level: number, title: string) {
-    toast.push({ kind: 'levelup', title: `Level ${level}!`, body: `You're now a ${title}.` })
+  levelUp(level: number, title: string | null) {
+    toast.push({ kind: 'levelup', title: `Level ${level}!`, body: title ? `New title: ${title}.` : 'Your level badge just moved up.' })
   },
   dismiss(id: number) {
     toasts = toasts.filter((t) => t.id !== id)

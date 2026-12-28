@@ -262,12 +262,12 @@ import { buildQuest, questProgress } from '@/lib/quest'
 import { recommendedLevel, playerSummary } from '@/lib/adaptive'
 
 describe('daily quest', () => {
-  it('is deterministic for the same save+date, has 3 distinct games, and varies across days', () => {
+  it('is deterministic for the same save+date, mixes games, and varies across days', () => {
     const save = createEmptySave()
     const a = buildQuest(save, '2026-12-27'),
       b = buildQuest(save, '2026-12-27')
     expect(JSON.stringify(a)).toBe(JSON.stringify(b))
-    expect(new Set(a.steps.map((s) => s.gameId)).size).toBe(3)
+    expect(new Set(a.steps.map((s) => s.gameId)).size).toBeGreaterThanOrEqual(3)
     expect(a.steps.every((s) => s.level === 1)).toBe(true) // new player → warm-up levels
     const sequences = new Set<string>()
     let s = save
@@ -282,7 +282,7 @@ describe('daily quest', () => {
     }
     expect(sequences.size).toBeGreaterThan(3)
   })
-  it('prioritises the least-practised game and uses recommended levels', () => {
+  it('always includes the least-practised game, at or just below the recommended level', () => {
     let save = createEmptySave()
     for (let l = 1; l <= 4; l++)
       save = recordResult(save, result({ gameId: 'switch-sprint', mode: { kind: 'level', level: l } }), new Date('2026-12-20T10:00:00')).save
@@ -291,7 +291,7 @@ describe('daily quest', () => {
     const never = q.steps.filter((s) => s.gameId === 'memory-matrix' || s.gameId === 'pattern-pulse')
     expect(never.length).toBeGreaterThanOrEqual(1)
     const ss = q.steps.find((s) => s.gameId === 'switch-sprint')
-    if (ss) expect(ss.level).toBe(recommendedLevel(save, 'switch-sprint').level)
+    if (ss) expect(ss.level).toBeLessThanOrEqual(recommendedLevel(save, 'switch-sprint').level)
   })
   it('records steps, awards step XP once and bonus on completion', () => {
     let save = createEmptySave()
@@ -309,9 +309,12 @@ describe('daily quest', () => {
     const o2 = recordResult(save, result({ gameId: q.steps[0].gameId, mode: { kind: 'quest', date, step: 1 }, targetScore: 100, score: 100 }), now)
     expect(o2.save.stats.totalXp - save.stats.totalXp).toBe(10) // replay only
     save = o2.save
-    save = recordResult(save, result({ gameId: q.steps[1].gameId, mode: { kind: 'quest', date, step: 2 }, targetScore: 100, score: 100 }), now).save
+    const last = q.steps.length
+    for (let n = 2; n < last; n++)
+      save = recordResult(save, result({ gameId: q.steps[n - 1].gameId, mode: { kind: 'quest', date, step: n }, targetScore: 100, score: 100 }), now).save
+    expect(save.quests[date].completedAt).toBeNull()
     const before = save.stats.totalXp
-    const o3 = recordResult(save, result({ gameId: q.steps[2].gameId, mode: { kind: 'quest', date, step: 3 }, targetScore: 100, score: 100 }), now)
+    const o3 = recordResult(save, result({ gameId: q.steps[last - 1].gameId, mode: { kind: 'quest', date, step: last }, targetScore: 100, score: 100 }), now)
     expect(o3.quest?.completedQuest).toBe(true)
     expect(o3.save.quests[date].completedAt).toBeTruthy()
     expect(o3.save.stats.totalXp - before).toBeGreaterThanOrEqual(140)

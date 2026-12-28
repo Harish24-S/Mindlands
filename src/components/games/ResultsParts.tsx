@@ -1,20 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
 import { CountUp } from '@/components/common/CountUp'
-import { GameScene } from '@/components/dashboard/GameScene'
-import { DifficultyMeter } from '@/components/dashboard/GameCard'
+import { PickCard } from '@/components/dashboard/PickCard'
 import { BadgeProgress } from '@/components/dashboard/widgets'
 import { LevelEmblem } from '@/components/progression/LevelEmblem'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { usePlayInView } from '@/hooks/usePlayInView'
 import { closestAchievements } from '@/lib/achievementProgress'
-import { playerSummary } from '@/lib/adaptive'
 import { cn } from '@/lib/cn'
 import { playSound } from '@/lib/audio'
 import { burst, GOLD } from '@/lib/fx'
-import { formatScore, playerLevelFromXp } from '@/lib/scoring'
-import { GAMES } from '@/games/registry'
+import { easierRound, recommend } from '@/lib/recommend'
+import { currentSession, isGoodStop } from '@/lib/returning'
+import { formatScore, formatTime, playerLevelFromXp } from '@/lib/scoring'
 import type { GameId, SaveData } from '@/types'
 
 const STAR =
@@ -122,35 +118,45 @@ export function XpGain({ totalXp, gained, note }: { totalXp: number; gained: num
   )
 }
 
-/** A different game to try next: the one that has gone longest without practice. */
-export function RecommendedGame({ save, current }: { save: SaveData; current: GameId }) {
-  const ref = usePlayInView<HTMLAnchorElement>()
-  const pick = playerSummary(save)
-    .games.filter((g) => g.gameId !== current)
-    .sort((a, b) => Number(a.plays > 0) - Number(b.plays > 0) || (b.daysSincePlayed ?? 0) - (a.daysSincePlayed ?? 0) || a.plays - b.plays)[0]
-  if (!pick) return null
-  const game = GAMES[pick.gameId]
-  const level = pick.recommended.level
+/** Where to go from here: other games, each with the reason it was picked. After a rough round, an easier one comes first. */
+export function NextGames({ save, current, failed, firstEver }: { save: SaveData; current: GameId; failed: boolean; firstEver: boolean }) {
+  const easier = failed ? easierRound(save, current) : null
+  const others = recommend(save, { exclude: current, limit: easier ? 1 : 2 })
+  const picks = easier ? [easier, ...others] : others
   return (
-    <section aria-label="Recommended next game">
-      <h2 className="font-display font-bold text-white mb-3">Try something different</h2>
-      <Link ref={ref} to={`/play/${game.id}/${level}`} className={cn('game-card scene-host group !flex-row overflow-hidden', `accent-${game.accent}`)}>
-        <div className="w-32 sm:w-52 shrink-0 relative overflow-hidden rounded-l-[inherit]">
-          <div className="absolute inset-0">
-            <GameScene gameId={game.id} className="game-card-scene" />
-          </div>
-        </div>
-        <div className="flex-1 min-w-0 p-4 sm:p-5">
-          <div className="font-display text-xl font-extrabold text-white leading-tight">{game.name}</div>
-          <p className="text-sm text-ink-200 mt-0.5">{pick.plays === 0 ? "You haven't played this one yet." : game.tagline}</p>
-          <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
-            <DifficultyMeter level={level} />
-            <span className="inline-flex items-center gap-1 font-display font-bold" style={{ color: 'var(--a1)' }}>
-              Level {level} <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
-            </span>
-          </div>
-        </div>
-      </Link>
+    <section aria-label="What to play next">
+      <h2 className="font-display text-lg font-bold text-white">{firstEver ? 'That’s one of four games' : 'Or try something different'}</h2>
+      {firstEver && (
+        <p className="text-sm text-ink-200 mt-1">
+          Each one works a different way. Tomorrow there’s a new daily puzzle and a short quest built from what you play today.
+        </p>
+      )}
+      <ul className="mt-3 grid gap-3">
+        {picks.map((p) => (
+          <li key={`${p.kind}-${p.gameId}`}>
+            <PickCard pick={p} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Totals for the plays in this sitting. After a while it also says that stopping is fine. */
+export function SessionStrip({ save }: { save: SaveData }) {
+  const [now] = useState(() => Date.now())
+  const s = currentSession(save, now)
+  if (!s || s.plays < 2) return null
+  return (
+    <section className="glass rounded-2xl p-4" aria-label="This session">
+      <div className="flex items-baseline justify-between gap-x-5 gap-y-1 flex-wrap">
+        <h2 className="font-display font-bold text-white">This session</h2>
+        <p className="text-sm text-ink-200 tabular-nums">
+          {s.plays} rounds · {formatTime(s.timeMs)} · {s.stars} {s.stars === 1 ? 'star' : 'stars'} · +{formatScore(s.xp)} XP
+          {s.bests > 0 && ` · ${s.bests} ${s.bests === 1 ? 'best' : 'bests'} beaten`}
+        </p>
+      </div>
+      {isGoodStop(s) && <p className="text-sm text-ink-200 mt-1.5">Good place to stop. It’s all saved.</p>}
     </section>
   )
 }

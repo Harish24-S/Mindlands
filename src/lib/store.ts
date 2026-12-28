@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { GameResult, Preferences, SaveData } from '@/types'
 import { configureAudio, playSound, unlockAudio } from './audio'
 import { recordResult, type RecordOutcome } from './progression'
+import { ownedFrames } from './frames'
 import { buildQuest } from './quest'
 import type { GameId, PlayerProfile } from '@/types'
 import type { ModifierId } from './modifiers'
@@ -16,6 +17,8 @@ const loaded = loadSave()
 let state: SaveData = loaded.data
 export const storageInfo = { available: loaded.available, recovered: loaded.recovered }
 configureAudio(state.preferences)
+// Keep a new player's generated name and seed from the first visit on.
+if (loaded.fresh && loaded.available) persistSave(state)
 
 const listeners = new Set<() => void>()
 let persistTimer: number | null = null
@@ -75,6 +78,10 @@ export const store = {
   markModifiersSeen(mods: ModifierId[], gameId: GameId) {
     const seen = Array.from(new Set([...state.profile.seenModifiers, ...mods]))
     setState({ ...state, profile: { ...state.profile, seenModifiers: seen, activeModifiers: { ...state.profile.activeModifiers, [gameId]: mods } } })
+  },
+  /** The dashboard has shown what's new, so the next visit starts from here. */
+  markSeen() {
+    setState({ ...state, profile: { ...state.profile, seenAt: new Date().toISOString(), seenFrames: ownedFrames(state).map((f) => f.id) } })
   },
   markIntroSeen(gameId: GameId) {
     if (state.profile.seenIntros.includes(gameId)) return

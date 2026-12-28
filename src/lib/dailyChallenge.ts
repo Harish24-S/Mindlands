@@ -10,6 +10,11 @@ export function todayKey(d = new Date()): string {
   return `${y}-${m}-${day}`
 }
 
+/** The local calendar day a stored timestamp falls on. (Timestamps are UTC; slicing them gives the wrong day near midnight.) */
+export function dayOf(iso: string): string {
+  return todayKey(new Date(iso))
+}
+
 export function isValidDateKey(s: string | undefined | null): s is string {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
   const d = new Date(`${s}T00:00:00`)

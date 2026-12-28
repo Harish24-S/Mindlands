@@ -1,13 +1,15 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Flame, Gift, Map as MapIcon, Play, Sparkles } from 'lucide-react'
+import { Check, Gift, Map as MapIcon, Play, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { todayKey } from '@/lib/dailyChallenge'
-import { QUEST_BONUS_XP, questProgress, questStreak } from '@/lib/quest'
+import { QUEST_BONUS_XP, questMinutes, questProgress, questsCompleted } from '@/lib/quest'
 import { store, useSave } from '@/lib/store'
 import { GAMES } from '@/games/registry'
 
-/** The hero of the returning-player dashboard: today's personalised three-step quest. */
+const QUEST_WORDS: Record<number, string> = { 3: 'Three', 4: 'Four', 5: 'Five' }
+
+/** The hero of the returning-player dashboard: today's personalised quest. */
 export function QuestCard({ className }: { className?: string }) {
   const save = useSave()
   const today = todayKey()
@@ -17,8 +19,11 @@ export function QuestCard({ className }: { className?: string }) {
   const quest = save.quests[today]
   if (!quest) return <div className={cn('card p-6 min-h-[240px]', className)} aria-busy="true" />
   const prog = questProgress(quest)
-  const streak = questStreak(save, today)
+  const finished = questsCompleted(save)
   const next = prog.nextStep ? quest.steps[prog.nextStep - 1] : null
+
+  // Four or five stops need smaller markers to stay on one line.
+  const compact = prog.total > 3
 
   return (
     <section
@@ -42,18 +47,26 @@ export function QuestCard({ className }: { className?: string }) {
           <span className="chip border-violet-400/40 bg-violet-500/15 text-violet-200">
             <MapIcon size={13} /> Today's Daily Quest
           </span>
-          <span className={cn('chip', streak > 0 ? 'border-amber-400/40 bg-amber-400/10 text-amber-300' : 'border-white/10 bg-white/[0.04] text-ink-300')}>
-            <Flame size={13} /> {streak} quest streak
-          </span>
+          {finished > 0 && (
+            <span className="chip border-amber-400/40 bg-amber-400/10 text-amber-300">
+              <Check size={13} /> {finished} {finished === 1 ? 'quest' : 'quests'} completed
+            </span>
+          )}
         </div>
         <h2 id="quest-title" className="font-display text-2xl sm:text-3xl font-extrabold text-white mt-3">
-          {prog.complete ? 'Quest complete. Nicely done.' : prog.done === 0 ? 'Three challenges, picked for you' : `Step ${prog.nextStep} of 3 is waiting`}
+          {prog.complete
+            ? 'Quest complete. Nicely done.'
+            : prog.done === 0
+              ? `${QUEST_WORDS[prog.total]} short games, picked for you`
+              : `${prog.done} of ${prog.total} done`}
         </h2>
         <p className="text-sm text-ink-200 mt-1 max-w-lg">
-          {prog.complete ? 'Tomorrow brings a fresh set based on how you played today.' : 'Built from your own history — about five minutes, new every day.'}
+          {prog.complete
+            ? 'Tomorrow brings a different mix, based on how you play.'
+            : `Built from your own history. About ${questMinutes(quest)} minutes in all.`}
         </p>
 
-        <ol className="mt-7 flex items-start" aria-label="Quest steps">
+        <ol className={cn('mt-7 items-start', compact ? 'grid grid-cols-3 gap-y-5 sm:flex' : 'flex')} aria-label="Quest steps">
           {quest.steps.map((s, i) => {
             const g = GAMES[s.gameId]
             const done = Boolean(s.completedAt)
@@ -64,7 +77,8 @@ export function QuestCard({ className }: { className?: string }) {
                 <div className="flex items-center">
                   <span
                     className={cn(
-                      'trail-node size-14 sm:size-16 shrink-0',
+                      'trail-node shrink-0',
+                      compact ? 'size-12 sm:size-14' : 'size-14 sm:size-16',
                       done ? 'bg-emerald-400 text-ink-900' : 'game-icon',
                       isNext && 'is-next',
                       !done && !isNext && 'opacity-60',
@@ -72,7 +86,11 @@ export function QuestCard({ className }: { className?: string }) {
                   >
                     {done ? <Check size={28} strokeWidth={3.5} /> : <Icon size={28} />}
                   </span>
-                  <span className="trail-link mx-2.5 sm:mx-3" style={{ ['--done' as string]: done ? 1 : 0 }} aria-hidden="true" />
+                  <span
+                    className={cn('trail-link mx-2.5 sm:mx-3', compact && 'max-sm:invisible')}
+                    style={{ ['--done' as string]: done ? 1 : 0 }}
+                    aria-hidden="true"
+                  />
                 </div>
                 <div className="mt-2.5 pr-3">
                   <div className="font-display font-bold text-white text-sm sm:text-base leading-tight">{g.name}</div>
@@ -81,10 +99,11 @@ export function QuestCard({ className }: { className?: string }) {
               </li>
             )
           })}
-          <li className="shrink-0 text-center">
+          <li className={cn('shrink-0 text-center', compact && 'max-sm:text-left max-sm:[&>.trail-node]:mx-0')}>
             <span
               className={cn(
-                'trail-node size-14 sm:size-16 mx-auto',
+                'trail-node mx-auto',
+                compact ? 'size-12 sm:size-14' : 'size-14 sm:size-16',
                 prog.complete
                   ? 'bg-amber-400 text-ink-900 shadow-[0_3px_0_0_#a16207]'
                   : 'bg-white/[0.07] text-amber-300 border-2 border-dashed border-amber-300/50',
@@ -108,7 +127,7 @@ export function QuestCard({ className }: { className?: string }) {
             </Link>
           )}
           <Link to="/quest" className="text-sm text-cyan-300 hover:underline underline-offset-4">
-            Why these three?
+            Why these games?
           </Link>
         </div>
       </div>

@@ -130,6 +130,13 @@ export function titleForPlayerLevel(level: number): string {
   return 'Legend'
 }
 
+/** The next title on the way up, or null at the top. */
+export function nextTitle(level: number): { level: number; name: string } | null {
+  const now = titleForPlayerLevel(level)
+  for (let l = level + 1; l <= 30; l++) if (titleForPlayerLevel(l) !== now) return { level: l, name: titleForPlayerLevel(l) }
+  return null
+}
+
 export function formatScore(n: number): string {
   return Math.round(n).toLocaleString('en-US')
 }

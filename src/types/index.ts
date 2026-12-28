@@ -55,7 +55,10 @@ export interface HistoryEntry {
   xp: number
   timeMs: number
   completed: boolean
+  /** Highest score so far, including the first score ever set. */
   isRecord: boolean
+  /** Beat a score that already existed (entries recorded since schema v5). */
+  beatBest?: boolean
   /** Answer counts (entries recorded since schema v4). */
   correct?: number
   incorrect?: number
@@ -134,6 +137,11 @@ export interface PlayerProfile {
   activeModifiers: Partial<Record<GameId, ModifierId[]>>
   /** Modifiers whose instructions the player has already seen. */
   seenModifiers: ModifierId[]
+  /** Chosen emblem frame (see lib/frames.ts). */
+  frame: string
+  /** When the dashboard last showed what's new, and the frames owned by then. Null before the first visit. */
+  seenAt: string | null
+  seenFrames: string[]
 }
 
 export interface PlayerStats {
@@ -146,6 +154,8 @@ export interface PlayerStats {
   currentStreak: number
   bestStreak: number
   lastPlayedDate: string | null
+  /** Every day with at least one completion. Only ever goes up. */
+  daysPlayed: number
   /** ISO dates (YYYY-MM-DD) with at least one completion, most recent 60. */
   activeDates: string[]
   perGame: Record<

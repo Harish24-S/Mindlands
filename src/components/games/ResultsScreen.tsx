@@ -13,10 +13,10 @@ import { ACCENT_CLASSES } from '@/games/registry'
 import type { GameDefinition, LevelConfigBase } from '@/games/types'
 import type { GameResult } from '@/types'
 import { ShareButton } from '@/components/common/ShareButton'
-import { BadgesNear, RecommendedGame, StarRow, XpGain } from './ResultsParts'
+import { BadgesNear, NextGames, SessionStrip, StarRow, XpGain } from './ResultsParts'
 import { challengeCode, challengeUrl, type ShareCardData } from '@/lib/shareCard'
 import { WORLDS, locationIndexForLevel, isLocationOpen } from '@/lib/worlds'
-import { CalendarRange, MapPin } from 'lucide-react'
+import { CalendarDays, CalendarRange, MapPin } from 'lucide-react'
 import { AdSlot } from '@/components/ads/AdSlot'
 import { ADS } from '@/lib/site'
 import { describeTune } from '@/lib/difficulty'
@@ -39,7 +39,7 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
   const accent = ACCENT_CLASSES[game.accent]
   const [fire, setFire] = useState(0)
   // A badge can unlock on a failed run; it gets its own card, not confetti over a loss.
-  const big = result.completed && (record.stars === 3 || record.isNewRecord || record.unlockedAchievements.length > 0 || record.unlockedEndless)
+  const big = result.completed && (record.stars === 3 || record.beatBest || record.unlockedAchievements.length > 0 || record.unlockedEndless)
   const cutoffs = useMemo(() => starScoreCutoffs(result.targetScore), [result.targetScore])
   const isEndless = result.mode.kind === 'endless'
   // How far off the next star was, but only when it was close enough to be worth another go.
@@ -52,6 +52,8 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
   const isQuest = result.mode.kind === 'quest'
   const isFirstEver = record.save.stats.totalPlays === 1
   const questDone = Boolean(record.quest?.completedQuest)
+  const questSteps = (result.mode.kind === 'quest' && record.save.quests[result.mode.date]?.steps) || []
+  const stepsDone = questSteps.filter((x) => x.completedAt).length
 
   useEffect(() => {
     if (big) {
@@ -65,7 +67,7 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
     const earned: SoundName[] = []
     if (record.xp.total > 0 && result.completed) earned.push('xp')
     if (record.unlockedNextLevel || record.unlockedEndless) earned.push('unlock')
-    if (record.isNewRecord && record.previousBest > 0) earned.push('best')
+    if (record.beatBest) earned.push('best')
     if (record.unlockedAchievements.length) earned.push('achievement')
     if (record.leveledUpTo) earned.push('levelUp')
     if (questDone) earned.push('quest')
@@ -103,10 +105,10 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
   const locationName = result.mode.kind === 'level' || isQuest ? WORLDS[game.id].locations[locationIndexForLevel(config.level)]?.name : undefined
   const isPerfect = result.completed && result.incorrect === 0 && result.correct >= 10
   const hues = WORLDS[game.id].hues
-  const cardKind = isDaily ? 'daily' : record.isNewRecord ? 'best' : isPerfect ? 'perfect' : 'result'
+  const cardKind = isDaily ? 'daily' : record.beatBest ? 'best' : isPerfect ? 'perfect' : 'result'
   const cardHeadline = isDaily
     ? `Daily challenge · ${(result.mode as { date: string }).date}`
-    : record.isNewRecord
+    : record.beatBest
       ? 'New personal best'
       : isPerfect
         ? 'Perfect round'
@@ -166,15 +168,17 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                 <CountUp value={result.score} duration={1200} delay={300} />
               </div>
               {gap && <p className="mt-3 text-white/90 font-semibold">{gap}</p>}
-              {record.isNewRecord ? (
+              {record.beatBest ? (
                 <div
                   className="mt-3 inline-flex items-center gap-1.5 chip border-amber-400/50 bg-amber-400/20 text-amber-200 animate-pop"
                   style={{ animationDelay: '900ms', animationFillMode: 'both' }}
                 >
-                  <Sparkles size={13} /> New personal best
+                  <Sparkles size={13} /> New personal best, up {formatScore(result.score - record.previousBest)}
                 </div>
               ) : record.previousBest > 0 ? (
                 <div className="mt-3 text-sm text-white/80">Your best is {formatScore(record.previousBest)}</div>
+              ) : result.completed && !isEndless ? (
+                <div className="mt-3 text-sm text-white/80">First score on the board</div>
               ) : null}
             </div>
           </div>
@@ -214,7 +218,11 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                 <InfinityIcon size={20} /> Play Endless
               </button>
             )}
-            <button type="button" className={cn(onNext && result.completed ? 'btn-secondary' : 'btn-primary')} onClick={onRetry}>
+            <button
+              type="button"
+              className={cn(result.completed && (onNext || onNextQuestStep || questDone) ? 'btn-secondary' : 'btn-primary')}
+              onClick={onRetry}
+            >
               <RotateCcw size={18} /> {isDaily ? 'Play again' : 'Retry'}
             </button>
             {onReplaySame && (
@@ -222,8 +230,8 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                 <Repeat size={18} /> Replay same puzzle
               </button>
             )}
-            <Link to="/" className="btn-ghost">
-              <Home size={18} /> Dashboard
+            <Link to="/" className={cn('btn-ghost', onReplaySame && 'sm:col-span-2')}>
+              <Home size={18} /> Done, back to dashboard
             </Link>
           </div>
 
@@ -252,8 +260,10 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
             )}
           </div>
 
+          {(!isQuest || questDone) && <NextGames save={record.save} current={game.id} failed={!result.completed} firstEver={isFirstEver} />}
+
           {/* Unlocks */}
-          {(record.unlockedAchievements.length > 0 || record.unlockedEndless || record.streakExtended || openedLocation || record.weekly) && (
+          {(record.unlockedAchievements.length > 0 || record.unlockedEndless || (record.streakExtended && !isFirstEver) || openedLocation || record.weekly) && (
             <div className="grid gap-2">
               {openedLocation && (
                 <div
@@ -319,14 +329,14 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                   </div>
                 </div>
               )}
-              {record.streakExtended && (
+              {record.streakExtended && !isFirstEver && (
                 <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 animate-rise">
-                  <span className="size-10 rounded-xl bg-white/[0.06] flex items-center justify-center shrink-0 text-xl">🔥</span>
+                  <span className="size-10 rounded-xl bg-white/[0.08] text-amber-300 flex items-center justify-center shrink-0">
+                    <CalendarDays size={20} />
+                  </span>
                   <div>
-                    <div className="text-xs uppercase tracking-wider text-ink-300 font-bold">Consistency</div>
-                    <div className="font-display font-semibold text-white">
-                      {record.streak} day{record.streak === 1 ? '' : 's'} in a row — rest days are fine, your progress stays
-                    </div>
+                    <div className="font-display font-semibold text-white">Day {record.save.stats.daysPlayed} in Mindlands</div>
+                    {record.streak > 1 && <div className="text-sm text-ink-200">{record.streak} days in a row</div>}
                   </div>
                 </div>
               )}
@@ -364,33 +374,6 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                 </ul>
                 {!result.completed && <div className="text-xs text-coral-300 mt-2">Finish all rounds to earn stars.</div>}
               </div>
-            </div>
-          )}
-
-          {/* First-ever play: explain the loop once, warmly */}
-          {isFirstEver && (
-            <div
-              className="rounded-2xl border border-cyan-400/30 bg-gradient-to-br from-cyan-500/15 to-violet-500/10 p-5 animate-rise"
-              style={{ animationDelay: '600ms' }}
-            >
-              <div className="label text-cyan-300">Welcome to your Brain Arcade</div>
-              <div className="font-display text-xl font-bold text-white mt-1">That was your first reward. Here's how it works from here.</div>
-              <ul className="mt-3 space-y-1.5 text-sm text-ink-200">
-                <li>
-                  • <strong className="text-white">It adapts.</strong> Three clean runs at a level and we step you up; a rough patch and we step you back. No
-                  hidden scores.
-                </li>
-                <li>
-                  • <strong className="text-white">Every day is new.</strong> Your Daily Quest picks three short challenges from <em>your</em> history — skills
-                  you've neglected, and one to push.
-                </li>
-                <li>
-                  • <strong className="text-white">It stays yours.</strong> Everything lives on this device. No account, ever.
-                </li>
-              </ul>
-              <Link to="/quest" className="btn-primary mt-4">
-                Start today's quest <ArrowRight size={16} />
-              </Link>
             </div>
           )}
 
@@ -455,22 +438,20 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
               <div>
                 <div className="label">Daily Quest</div>
                 <div className="font-display font-bold text-white">
-                  {questDone ? 'All three steps done' : `Step ${record.quest.step} of ${record.quest.total} ${result.completed ? 'done' : 'attempted'}`}
+                  {questDone ? `All ${record.quest.total} steps done` : `${stepsDone} of ${record.quest.total} steps done`}
                 </div>
               </div>
-              <div className="flex gap-1.5" aria-label={`${record.quest.step} of ${record.quest.total} steps`}>
+              <div className="flex gap-1.5" role="img" aria-label={`${stepsDone} of ${record.quest.total} steps done`}>
                 {Array.from({ length: record.quest.total }, (_, i) => (
-                  <span
-                    key={i}
-                    className={cn('size-3 rounded-full', i < record.quest!.step || questDone ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]' : 'bg-white/10')}
-                  />
+                  <span key={i} className={cn('size-3 rounded-full', questSteps[i]?.completedAt ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]' : 'bg-white/10')} />
                 ))}
               </div>
             </div>
           )}
 
-          <BadgesNear save={record.save} />
-          {!isQuest && !isFirstEver && <RecommendedGame save={record.save} current={game.id} />}
+          {!isFirstEver && <BadgesNear save={record.save} />}
+
+          <SessionStrip save={record.save} />
 
           {/* Share card: image via native share, text + link fallback, challenge code for seeded replays */}
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 grid sm:grid-cols-[1fr_auto] gap-3 items-center">

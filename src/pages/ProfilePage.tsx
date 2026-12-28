@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Award, Check, Flame, Pencil, Sparkles, Target, TrendingDown, TrendingUp } from 'lucide-react'
 import { PlayerLevelCard, StatTile, WeeklyChart, HistoryList } from '@/components/dashboard/widgets'
+import { FramePicker } from '@/components/dashboard/FramePicker'
 import { Stars } from '@/components/common/Stars'
 import { GameTrends, PersonalBestList, RecentChallengeList } from '@/components/dashboard/trends'
 import { usePageMeta } from '@/hooks/usePageMeta'
@@ -9,7 +10,6 @@ import { playerSummary } from '@/lib/adaptive'
 import { cn } from '@/lib/cn'
 import { todayKey } from '@/lib/dailyChallenge'
 import { effectiveStreak } from '@/lib/progression'
-import { questStreak } from '@/lib/quest'
 import { LEVELS_PER_GAME, TIER_COLORS, formatPct, formatScore, tierForLevel } from '@/lib/scoring'
 import { store, useSave } from '@/lib/store'
 import { ACCENT_CLASSES, GAMES } from '@/games/registry'
@@ -86,7 +86,7 @@ export function ProfilePage() {
         </div>
       </header>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile label="Games played" value={String(summary.totalPlays)} sub={`${save.stats.gamesCompleted} completed`} />
         <StatTile
           label="Overall accuracy"
@@ -95,9 +95,9 @@ export function ProfilePage() {
           icon={<Target size={16} className="text-emerald-300" />}
         />
         <StatTile
-          label="Play streak"
-          value={`${effectiveStreak(save)}`}
-          sub={`Best ${save.stats.bestStreak} · quest streak ${questStreak(save, today)}`}
+          label="Days played"
+          value={String(save.stats.daysPlayed)}
+          sub={effectiveStreak(save) > 1 ? `${effectiveStreak(save)} in a row right now` : `Longest run ${save.stats.bestStreak}`}
           icon={<Flame size={16} className="text-amber-300" />}
           accent="text-amber-300"
         />
@@ -108,6 +108,8 @@ export function ProfilePage() {
         <PlayerLevelCard />
         <WeeklyChart />
       </div>
+
+      <FramePicker />
 
       {/* Personal progress — real sessions only */}
       <section className="card p-5 sm:p-6">

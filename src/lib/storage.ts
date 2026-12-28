@@ -6,7 +6,7 @@ import { MODIFIER_IDS, type ModifierId } from './modifiers'
 export const STORAGE_KEY = 'mindlands:save'
 /** Key used before the rename; read once and migrated forward. */
 export const LEGACY_STORAGE_KEY = 'braindash:save'
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 /** History entries kept locally (a busy week is ~100 sessions). */
 export const HISTORY_LIMIT = 400
 
@@ -67,6 +67,7 @@ export function createEmptySave(now = new Date()): SaveData {
       currentStreak: 0,
       bestStreak: 0,
       lastPlayedDate: null,
+      daysPlayed: 0,
       activeDates: [],
       perGame: emptyPerGame(),
     },
@@ -77,7 +78,17 @@ export function createEmptySave(now = new Date()): SaveData {
     quests: {},
     weekly: {},
     difficulty: emptyDifficulty(),
-    profile: { name: generateHandle(seedForProfile()), seed: seedForProfile(), seenIntros: [], warmupDone: false, activeModifiers: {}, seenModifiers: [] },
+    profile: {
+      name: generateHandle(seedForProfile()),
+      seed: seedForProfile(),
+      seenIntros: [],
+      warmupDone: false,
+      activeModifiers: {},
+      seenModifiers: [],
+      frame: 'classic',
+      seenAt: null,
+      seenFrames: [],
+    },
     preferences: { ...DEFAULT_PREFERENCES },
   }
 }
@@ -122,6 +133,10 @@ function migrate(data: Record<string, unknown>): SaveData {
     // v4: weekly challenges + richer history entries. Defaults are filled by sanitizeSave.
     d = { ...d, version: 4 }
   }
+  if (version < 5) {
+    // v5: total days played, emblem frames, what's-new marker. Defaults are filled by sanitizeSave.
+    d = { ...d, version: 5 }
+  }
   return d as unknown as SaveData
 }
 
@@ -157,8 +172,11 @@ export function sanitizeSave(input: unknown): SaveData {
       bestStreak: Math.max(0, num('bestStreak')),
       lastPlayedDate: typeof s.lastPlayedDate === 'string' ? s.lastPlayedDate : null,
       activeDates: Array.isArray(s.activeDates) ? (s.activeDates as unknown[]).filter((x): x is string => typeof x === 'string').slice(-60) : [],
+      daysPlayed: 0,
       perGame: emptyPerGame(),
     }
+    // Saves from before v5 only have the list of recent days.
+    out.stats.daysPlayed = Math.max(Math.floor(num('daysPlayed')), out.stats.activeDates.length)
     if (isObj(s.perGame)) {
       for (const g of GAME_IDS) {
         const pg = (s.perGame as Record<string, unknown>)[g]
@@ -323,6 +341,9 @@ export function sanitizeSave(input: unknown): SaveData {
       seenModifiers: Array.isArray(pr.seenModifiers)
         ? (pr.seenModifiers as unknown[]).filter((m): m is ModifierId => MODIFIER_IDS.includes(m as ModifierId))
         : [],
+      frame: typeof pr.frame === 'string' ? pr.frame : 'classic',
+      seenAt: typeof pr.seenAt === 'string' && !Number.isNaN(Date.parse(pr.seenAt)) ? pr.seenAt : null,
+      seenFrames: Array.isArray(pr.seenFrames) ? (pr.seenFrames as unknown[]).filter((f): f is string => typeof f === 'string') : [],
     }
   }
   return out
