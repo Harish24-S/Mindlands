@@ -10,8 +10,8 @@ export const SITE_URL: string = (env.VITE_SITE_URL as string | undefined)?.repla
 export const SITE_NAME = 'Mindlands'
 export const SITE_TAGLINE = 'Train your focus. Challenge your mind. Beat your best.'
 
-/** Placeholder contact address — replace before launch. */
-export const CONTACT_EMAIL: string = (env.VITE_CONTACT_EMAIL as string | undefined) || 'hello@your-domain.example'
+/** Set VITE_CONTACT_EMAIL before launch. Until then pages say there is no address yet, rather than show a fake one. */
+export const CONTACT_EMAIL: string | null = (env.VITE_CONTACT_EMAIL as string | undefined) || null
 
 export const ADS = {
   enabled: String(env.VITE_ADS_ENABLED ?? 'false') === 'true',

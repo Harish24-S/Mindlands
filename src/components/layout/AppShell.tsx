@@ -6,7 +6,8 @@ import { cn } from '@/lib/cn'
 import { clearRewards } from '@/lib/audio'
 import { effectiveStreak } from '@/lib/progression'
 import { playerLevelFromXp } from '@/lib/scoring'
-import { store, storageInfo, useSave } from '@/lib/store'
+import { ErrorBoundary } from '@/components/common/ErrorBoundary'
+import { setPersistFailureHandler, store, storageInfo, useSave } from '@/lib/store'
 import { ToastHost, toast } from '@/components/progression/Toasts'
 import { Logo } from './Logo'
 
@@ -103,6 +104,9 @@ export function AppShell() {
 
   // One honest notice if the previous save could not be read (details + raw copy on the Settings page).
   useEffect(() => {
+    setPersistFailureHandler(() =>
+      toast.push({ kind: 'info', title: 'Progress not saved', body: 'Browser storage is full or blocked. Export a backup from Settings.' }),
+    )
     if (storageInfo.recovered)
       toast.push({ kind: 'info', title: 'Saved progress could not be read', body: 'We started fresh. The unreadable copy is kept — see Settings → Your data.' })
     else if (!storageInfo.available) toast.push({ kind: 'info', title: 'Progress won’t be saved', body: 'Local storage is unavailable in this browser mode.' })
@@ -239,11 +243,13 @@ export function AppShell() {
           inSession ? 'py-3 sm:py-5' : 'py-4 sm:py-10',
         )}
       >
-        <Suspense fallback={<PageFallback />}>
-          <div key={location.pathname} className={cn(!reduce && 'animate-rise')}>
-            <Outlet />
-          </div>
-        </Suspense>
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<PageFallback />}>
+            <div key={location.pathname} className={cn(!reduce && 'animate-rise')}>
+              <Outlet />
+            </div>
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       {!inGame && (

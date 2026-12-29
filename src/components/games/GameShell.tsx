@@ -71,7 +71,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   const remixParam = params.get('remix')
   const modifiers = useMemo(
     () => {
-      if (mode.kind !== 'level' || mode.warmup) return NO_MODS
+      if (mode.kind !== 'level' || mode.warmup || mode.challenge) return NO_MODS
       const remix = remixModifiers(save, remixParam, gameId)
       return remix.length ? remix : parseModifiers(modsParam, gameId, save)
     },
@@ -93,7 +93,10 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   const [accum, setAccum] = useState<StageAccum>(emptyAccum)
   const [outcome, setOutcome] = useState<{ result: GameResult; record: RecordOutcome } | null>(null)
   const [lastStage, setLastStage] = useState<{ score: number; ok: boolean } | null>(null)
-  const baseSeedRef = useRef<number>(seedParam ?? randomSeed())
+  // One value per session: `randomSeed()` in the ref call would run again on every render.
+  const [firstSeed] = useState(() => seedParam ?? randomSeed())
+  const baseSeedRef = useRef(firstSeed)
+  const challenge = mode.kind === 'level' && mode.challenge === true
   const reduce = useReducedMotion()
 
   const sessionRef = useRef<HTMLDivElement>(null)
@@ -128,7 +131,8 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
     mode.kind === 'level' ? mode.level : mode.kind === 'daily' ? daily!.level : mode.kind === 'quest' ? (questStep?.level ?? 1) : LEVELS_PER_GAME + stage
   // Adaptive tuning applies to personal play (levels, quest steps). The shared Daily Challenge
   // stays identical for everyone; Endless has its own ramp; the warm-up is a fixed taster.
-  const adapts = (mode.kind === 'level' && !mode.warmup) || mode.kind === 'quest'
+  // A friend's challenge runs at the standard settings, so both players get the same puzzle.
+  const adapts = (mode.kind === 'level' && !mode.warmup && !mode.challenge) || mode.kind === 'quest'
   // Fixed for the length of a run: recording a result moves the stored tune while the finished board is still on screen.
   const [tune, setTune] = useState(() => (adapts ? save.difficulty[gameId].tune : 0))
   const { config, tuning } = useMemo(() => {
@@ -158,7 +162,8 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
           ? hashString(`${baseSeedRef.current}-stage-${stage}`)
           : baseSeedRef.current
 
-  const locked = mode.kind === 'level' ? !isLevelUnlocked(save, gameId, mode.level) : mode.kind === 'endless' ? !isEndlessUnlocked(save, gameId) : false
+  const locked =
+    mode.kind === 'level' ? !mode.challenge && !isLevelUnlocked(save, gameId, mode.level) : mode.kind === 'endless' ? !isEndlessUnlocked(save, gameId) : false
   const questMissing = mode.kind === 'quest' && !questStep
   // Instructions are shown at the point of play the first time; afterwards they're one tap away.
   const introSeen = save.profile.seenIntros.includes(gameId)
@@ -183,7 +188,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
     const url = new URL(window.location.href)
     if (url.searchParams.get('seed') !== seedToCode(baseSeedRef.current)) {
       url.searchParams.set('seed', seedToCode(baseSeedRef.current))
-      window.history.replaceState(null, '', url.toString())
+      window.history.replaceState(window.history.state, '', url.toString())
     }
   }, [mode.kind, runKey])
 
@@ -328,7 +333,8 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
   }, [phase, skipIntro, locked, questMissing, start])
   const restart = useCallback(
     (newSeed: boolean) => {
-      if (newSeed && mode.kind !== 'daily') baseSeedRef.current = randomSeed()
+      saveRun.current()
+      if (newSeed && mode.kind !== 'daily' && !challenge) baseSeedRef.current = randomSeed()
       setStage(1)
       setAccum(emptyAccum())
       setOutcome(null)
@@ -337,13 +343,17 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
       setRunKey((k) => k + 1)
       beginCountdown(3)
     },
-    [mode.kind, beginCountdown, adapts, save.difficulty, gameId],
+    [mode.kind, challenge, beginCountdown, adapts, save.difficulty, gameId],
   )
 
-  const finalizeEndless = useCallback(
-    (acc: StageAccum) => {
+  // Stages already cleared in an Endless run that isn't finished yet. Leaving, restarting or closing the page
+  // saves them; only the stage in progress is lost.
+  const unsaved = useRef<StageAccum | null>(null)
+  const saveRun = useRef(() => {})
+  const endlessResult = useCallback(
+    (acc: StageAccum): GameResult => {
       const total = acc.correct + acc.incorrect
-      const result: GameResult = {
+      return {
         gameId,
         mode,
         seed: baseSeedRef.current,
@@ -357,12 +367,46 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
         extras: { ...acc.extras, stagesCleared: acc.stagesCleared },
         targetScore: 0,
       }
+    },
+    [gameId, mode],
+  )
+  useEffect(() => {
+    saveRun.current = () => {
+      const acc = unsaved.current
+      if (!acc) return
+      unsaved.current = null
+      celebrate(store.record(endlessResult(acc)))
+      toast.push({
+        kind: 'info',
+        title: 'Endless run saved',
+        body: `${formatScore(acc.score)} points, ${acc.stagesCleared} ${acc.stagesCleared === 1 ? 'stage' : 'stages'} cleared.`,
+      })
+    }
+  }, [endlessResult])
+  useEffect(() => {
+    const onHide = (e: PageTransitionEvent) => {
+      if (e.persisted) return // the page may come back, run and all
+      saveRun.current()
+      store.flush()
+    }
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      saveRun.current()
+    }
+  }, [])
+
+  const finalizeEndless = useCallback(
+    (acc: StageAccum) => {
+      unsaved.current = null
+      const result = endlessResult(acc)
       const record = store.record(result)
       setOutcome({ result, record })
       celebrate(record)
       setPhase('complete')
     },
-    [gameId, mode],
+    [endlessResult],
   )
 
   const onFinish = useCallback(
@@ -382,6 +426,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
         setAccum(acc)
         setLastStage({ score: partial.score, ok })
         if (ok) {
+          unsaved.current = acc
           playSound('levelClear')
           setPhase('stageClear')
         } else {
@@ -547,7 +592,7 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
           <div className="flex items-center gap-2 min-w-0">
             <game.icon size={18} className={accent.text} />
             <NameTag className="font-display font-bold text-white truncate text-base tracking-normal">{game.name}</NameTag>
-            <span className={cn('chip', TIER_COLORS[config.tier])}>
+            <span className={cn('chip whitespace-nowrap shrink-0', TIER_COLORS[config.tier])}>
               {mode.kind === 'daily'
                 ? 'Daily'
                 : mode.kind === 'quest'
@@ -556,7 +601,9 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
                     ? `Stage ${stage}`
                     : mode.warmup
                       ? 'Warm-up'
-                      : `Lv ${level}`}
+                      : challenge
+                        ? 'Challenge'
+                        : `Lv ${level}`}
             </span>
             {modifiers.map((m) => (
               <span key={m} className="chip hidden md:inline-flex border-violet-400/40 bg-violet-500/10 text-violet-200" title={MODIFIERS[m].rules[gameId]}>
@@ -617,7 +664,13 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
               {game.objective} {config.summary}
             </p>
             {/* Mounted from the countdown on, so nothing shifts when play starts. Inert whenever input doesn't count. */}
-            <div inert={phase !== 'play' || paused} aria-hidden={phase !== 'play' || undefined} onFocusCapture={(e) => rememberFocus(e.target)}>
+            <div
+              inert={phase !== 'play' || paused}
+              aria-hidden={phase !== 'play' || undefined}
+              // Out of sight while paused, so stopping the clock can't be used to study the board.
+              className={cn('transition-opacity duration-150', paused && !resuming && 'opacity-0')}
+              onFocusCapture={(e) => rememberFocus(e.target)}
+            >
               <Component
                 key={runKey}
                 config={config}
@@ -723,12 +776,13 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
             config={config}
             result={outcome.result}
             record={outcome.record}
+            standard={tune === 0 && modifiers.length === 0}
             onRetry={() => {
               if (!isStrayTap()) restart(true)
             }}
-            onReplaySame={mode.kind === 'level' ? () => restart(false) : undefined}
+            onReplaySame={mode.kind === 'level' && !challenge ? () => restart(false) : undefined}
             onNext={
-              mode.kind === 'level' && level < LEVELS_PER_GAME
+              mode.kind === 'level' && level < LEVELS_PER_GAME && isLevelUnlocked(outcome.record.save, gameId, level + 1)
                 ? () => {
                     baseSeedRef.current = randomSeed()
                     navigate(`/play/${gameId}/${level + 1}?seed=${seedToCode(baseSeedRef.current)}${modifiers.length ? `&mods=${modifiers.join(',')}` : ''}`)
@@ -799,7 +853,10 @@ export function GameShell({ gameId, mode, seedParam }: Props) {
               <HelpCircle size={18} /> How to play
             </button>
             <Link to={backHref} data-sound="back" className="btn-ghost">
-              <X size={18} /> Quit to {mode.kind === 'daily' ? 'daily challenge' : 'level select'}
+              <X size={18} />
+              {accum.stagesCleared > 0
+                ? 'Save run and quit'
+                : `Quit to ${mode.kind === 'daily' ? 'daily challenge' : mode.kind === 'quest' ? 'quest' : 'level select'}`}
             </Link>
           </div>
           <SoundQuickControls />

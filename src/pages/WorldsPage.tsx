@@ -101,9 +101,6 @@ export function WorldsOverviewPage() {
       </div>
 
       <Fold id="rewards" title="What opening locations unlocks">
-        <Link to="/progress#badges" className="btn-ghost text-sm -ml-3 -mt-2 mb-2">
-          <Trophy size={16} /> All achievements
-        </Link>
         <div className="grid sm:grid-cols-3 gap-3">
           <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
             <div className="flex items-center gap-2 text-sm font-semibold">
@@ -143,6 +140,9 @@ export function WorldsOverviewPage() {
             </div>
           </div>
         </div>
+        <Link to="/progress#badges" className="btn-ghost text-sm -ml-3 mt-3 -mb-2">
+          <Trophy size={16} /> All achievements
+        </Link>
       </Fold>
     </div>
   )

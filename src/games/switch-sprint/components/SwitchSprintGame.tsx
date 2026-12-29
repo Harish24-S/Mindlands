@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
 import { answerFromKey, createInputGuard, MIN_REACTION_MS } from '@/lib/stage'
 import { median } from '@/lib/difficulty'
+import { clearedLevel } from '@/lib/scoring'
 import type { GameComponentProps } from '../../types'
 import type { SwitchSprintConfig } from '../config'
 import { COLOR_HEX, generateTrials, POINTS, responsePoints, RULE_HINT, RULE_LABEL, type Stim } from '../logic'
@@ -156,11 +157,11 @@ export function SwitchSprintGame({ config, seed, paused, modifiers, onFinish, on
       incorrect,
       accuracy: total ? correct / total : 0,
       timeMs: now(),
-      completed: true,
+      completed: clearedLevel(correct, trials.length),
       maxCombo,
       extras: { avgReactionMs: correct ? Math.round(reactionSum / correct) : 0, medianResponseMs: median(rts.current) ?? 0, ...split.current },
     })
-  }, [phase, correct, incorrect, score, maxCombo, reactionSum, onFinish, now])
+  }, [phase, correct, incorrect, score, maxCombo, reactionSum, trials.length, onFinish, now])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

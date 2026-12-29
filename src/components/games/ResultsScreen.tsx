@@ -28,6 +28,8 @@ interface Props {
   config: LevelConfigBase
   result: GameResult
   record: RecordOutcome
+  /** Played at the level's standard settings, so its challenge code gives a friend the same puzzle. */
+  standard: boolean
   onRetry: () => void
   onReplaySame?: () => void
   onNext?: () => void
@@ -35,7 +37,7 @@ interface Props {
   onNextQuestStep?: () => void
 }
 
-export function ResultsScreen({ game, config, result, record, onRetry, onReplaySame, onNext, onEndless, onNextQuestStep }: Props) {
+export function ResultsScreen({ game, config, result, record, standard, onRetry, onReplaySame, onNext, onEndless, onNextQuestStep }: Props) {
   const accent = ACCENT_CLASSES[game.accent]
   const [fire, setFire] = useState(0)
   // A badge can unlock on a failed run; it gets its own card, not confetti over a loss.
@@ -114,7 +116,9 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
         ? 'Perfect round'
         : isEndless
           ? 'Endless run'
-          : 'Level complete'
+          : result.completed
+            ? 'Level complete'
+            : `Level ${config.level} attempt`
   const code = !isDaily && !isEndless ? challengeCode(game.id, config.level, result.seed) : undefined
   const cardData: ShareCardData = {
     kind: cardKind,
@@ -220,7 +224,10 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
             )}
             <button
               type="button"
-              className={cn(result.completed && (onNext || onNextQuestStep || questDone) ? 'btn-secondary' : 'btn-primary')}
+              className={cn(
+                result.completed && (onNext || onNextQuestStep || questDone) ? 'btn-secondary' : 'btn-primary',
+                !onReplaySame && 'phone:col-span-2',
+              )}
               onClick={onRetry}
             >
               <RotateCcw size={18} /> {isDaily ? 'Play again' : 'Retry'}
@@ -359,7 +366,7 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                 <div className="label">Star targets</div>
                 <ul className="mt-2 space-y-1.5 text-sm">
                   {[
-                    ['★', 'Complete the level', result.completed],
+                    ['★', 'Clear the level', result.completed],
                     ['★★', formatScore(cutoffs.two), result.completed && result.score >= cutoffs.two],
                     ['★★★', formatScore(cutoffs.three), result.completed && result.score >= cutoffs.three],
                   ].map(([k, v, ok]) => (
@@ -372,7 +379,11 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
                     </li>
                   ))}
                 </ul>
-                {!result.completed && <div className="text-xs text-coral-300 mt-2">Finish all rounds to earn stars.</div>}
+                {!result.completed && (
+                  <div className="text-xs text-coral-300 mt-2">
+                    {game.id === 'memory-matrix' ? 'Finish with a life left to clear the level.' : 'Get at least 4 in 10 right to clear the level.'}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -468,8 +479,8 @@ export function ResultsScreen({ game, config, result, record, onRetry, onReplayS
               </div>
               {code ? (
                 <p className="text-xs text-ink-300 mt-1">
-                  Challenge code <code className="font-mono font-bold text-white bg-white/[0.06] rounded px-1.5 py-0.5">{code}</code> — anyone can enter it on
-                  the Daily page to play this exact puzzle.
+                  Challenge code <code className="font-mono font-bold text-white bg-white/[0.06] rounded px-1.5 py-0.5">{code}</code> — friends can enter it on
+                  the Daily page {standard ? 'to play this same puzzle.' : 'to play this level at its standard settings.'}
                 </p>
               ) : (
                 <p className="text-xs text-ink-300 mt-1">

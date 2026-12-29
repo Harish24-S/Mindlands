@@ -62,7 +62,7 @@ export function HowToPlayPage() {
           <strong>Mistakes.</strong> Wrong answers cost points (never below zero) and break your combo. In Memory Matrix they also cost a life.
         </li>
         <li>
-          <strong>Time bonuses.</strong> Clearing rounds or answering quickly adds bonus points. Slow but accurate still completes the level.
+          <strong>Time bonuses.</strong> Clearing rounds or answering quickly adds bonus points. Slow but accurate still clears the level.
         </li>
       </ul>
 
@@ -74,7 +74,7 @@ export function HowToPlayPage() {
 
       <h2>Stars</h2>
       <ul>
-        <li>★ — you completed the level.</li>
+        <li>★ — you cleared the level: at least 4 in 10 right, or lives left at the end in Memory Matrix.</li>
         <li>★★ — you completed it and scored at least 60% of the target.</li>
         <li>★★★ — you completed it and scored at least 90% of the target.</li>
       </ul>

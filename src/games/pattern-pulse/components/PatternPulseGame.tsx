@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
 import { answerFromKey, createInputGuard, MIN_REACTION_MS } from '@/lib/stage'
 import { median } from '@/lib/difficulty'
+import { clearedLevel } from '@/lib/scoring'
 import type { GameComponentProps } from '../../types'
 import type { PatternPulseConfig } from '../config'
 import { answerPoints, COLOR_HEX, describeItem, generatePuzzles, itemKey, POINTS, type Item } from '../logic'
@@ -156,11 +157,11 @@ export function PatternPulseGame({ config, seed, paused, modifiers, onFinish, on
       incorrect,
       accuracy: total ? correct / total : 0,
       timeMs: now(),
-      completed: true,
+      completed: clearedLevel(correct, puzzles.length),
       maxCombo,
       extras: { medianResponseMs: median(answerTimes.current) ?? 0 },
     })
-  }, [phase, correct, incorrect, score, maxCombo, onFinish, now])
+  }, [phase, correct, incorrect, score, maxCombo, puzzles.length, onFinish, now])
 
   // Keyboard 1-4
   useEffect(() => {

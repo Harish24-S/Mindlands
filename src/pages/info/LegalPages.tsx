@@ -148,11 +148,14 @@ export function PrivacyPage() {
       </p>
       <h2>9. Contact</h2>
       <p>
-        Questions about privacy: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+        Questions about privacy: <ContactLine />
       </p>
-      <p className="text-xs text-ink-400">
-        Placeholder notice: replace the contact address and hosting details with your own before launch. This text is a starting point and is not legal advice.
-      </p>
+      {import.meta.env.DEV && (
+        <p className="text-xs text-ink-400">
+          Placeholder notice: replace the contact address and hosting details with your own before launch. This text is a starting point and is not legal
+          advice.
+        </p>
+      )}
     </InfoLayout>
   )
 }
@@ -210,13 +213,19 @@ export function TermsPage() {
       <p>We may update these terms; the date above will change when we do. Continued use after changes constitutes acceptance.</p>
       <h2>10. Contact</h2>
       <p>
-        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+        <ContactLine />
       </p>
-      <p className="text-xs text-ink-400">
-        Placeholder notice: adapt the operator name, governing law and contact details to your situation before launch. This text is not legal advice.
-      </p>
+      {import.meta.env.DEV && (
+        <p className="text-xs text-ink-400">
+          Placeholder notice: adapt the operator name, governing law and contact details to your situation before launch. This text is not legal advice.
+        </p>
+      )}
     </InfoLayout>
   )
+}
+
+function ContactLine() {
+  return CONTACT_EMAIL ? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> : <>see the contact page.</>
 }
 
 export function ContactPage() {
@@ -238,10 +247,13 @@ export function ContactPage() {
         </span>
         <div>
           <div className="label">Email</div>
-          <a href={`mailto:${CONTACT_EMAIL}`} className="font-display font-bold text-white text-lg hover:text-cyan-300">
-            {CONTACT_EMAIL}
-          </a>
-          <div className="text-xs text-ink-400 mt-1">Placeholder — set VITE_CONTACT_EMAIL before launch.</div>
+          {CONTACT_EMAIL ? (
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-display font-bold text-white text-lg hover:text-cyan-300">
+              {CONTACT_EMAIL}
+            </a>
+          ) : (
+            <div className="text-ink-100">We haven’t published an address yet. Please check back soon.</div>
+          )}
         </div>
       </div>
       <h2>What helps us help you</h2>

@@ -1,8 +1,8 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom'
 
 // Static hosts without SPA rewrites can set VITE_ROUTER=hash at build time.
 const Router = import.meta.env.VITE_ROUTER === 'hash' ? HashRouter : BrowserRouter
+import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { AppShell } from '@/components/layout/AppShell'
 import { HomePage } from '@/pages/HomePage'
 import { lazyPage, whenIdle } from '@/lib/lazyPage'
@@ -35,33 +35,6 @@ const NotFoundPage = lazyPage(() => import('@/pages/info/LegalPages').then((m) =
 whenIdle(() => {
   for (const load of [play, levels, quest]) load().catch(() => {})
 })
-
-class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null }
-  static getDerivedStateFromError(error: Error) {
-    return { error }
-  }
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('Mindlands crashed:', error, info.componentStack)
-  }
-  render() {
-    if (this.state.error) {
-      return (
-        <div className="min-h-dvh flex items-center justify-center p-6">
-          <div className="card p-8 max-w-md text-center">
-            <h1 className="text-2xl font-bold text-white">Something went wrong</h1>
-            <p className="text-ink-300 mt-2 text-sm">Your progress is safe in local storage. Reload to continue.</p>
-            <pre className="text-left text-xs text-coral-300 bg-black/30 rounded-xl p-3 mt-4 overflow-auto max-h-32">{String(this.state.error.message)}</pre>
-            <button type="button" className="btn-primary mt-5" onClick={() => window.location.reload()}>
-              Reload
-            </button>
-          </div>
-        </div>
-      )
-    }
-    return this.props.children
-  }
-}
 
 export default function App() {
   return (

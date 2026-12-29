@@ -1,7 +1,7 @@
 import type { GameId, SaveData } from '@/types'
 import { GAME_IDS } from '@/types'
 import { ACHIEVEMENTS, type AchievementDef } from './achievements'
-import { LEVELS_PER_GAME } from './scoring'
+import { LEVELS_PER_GAME, xpForLevel } from './scoring'
 
 /** Progress toward badges that count something. One-off feats (a perfect round) have none and return null. */
 export interface AchievementProgress {
@@ -38,7 +38,7 @@ const COUNTERS: Record<string, { target: number; value: (s: SaveData) => number 
   'twenty-days': { target: 20, value: (s) => s.stats.activeDates.length },
   'weekly-regular': { target: 4, value: (s) => completed(s.weekly) },
   'daily-regular': { target: 10, value: (s) => completed(s.daily) },
-  'rising-star': { target: 850, value: (s) => s.stats.totalXp },
+  'rising-star': { target: xpForLevel(5), value: (s) => s.stats.totalXp },
 }
 export const COUNTED_ACHIEVEMENTS = Object.keys(COUNTERS)
 

@@ -29,7 +29,13 @@ export interface Pick {
 }
 
 const levelOf = (save: SaveData, h: HistoryEntry): number | null =>
-  h.mode.kind === 'level' ? h.mode.level : h.mode.kind === 'quest' ? (save.quests[h.mode.date]?.steps[h.mode.step - 1]?.level ?? null) : null
+  h.mode.kind === 'level'
+    ? h.mode.challenge
+      ? null
+      : h.mode.level
+    : h.mode.kind === 'quest'
+      ? (save.quests[h.mode.date]?.steps[h.mode.step - 1]?.level ?? null)
+      : null
 
 /** Badges earned inside a single game. Broader ones can't point at one level. */
 const GAME_BADGES: Record<GameId, string[]> = {

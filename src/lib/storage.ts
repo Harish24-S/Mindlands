@@ -1,7 +1,9 @@
-import type { GameId, Preferences, QuestRecord, SaveData } from '@/types'
+import type { GameId, HistoryEntry, PlayMode, Preferences, QuestRecord, SaveData } from '@/types'
 import { GAME_IDS } from '@/types'
 import { emptyProfile, type DifficultyProfile, type SessionSample } from './difficulty'
 import { MODIFIER_IDS, type ModifierId } from './modifiers'
+import { isValidDateKey } from './dailyChallenge'
+import { LEVELS_PER_GAME } from './scoring'
 
 export const STORAGE_KEY = 'mindlands:save'
 /** Key used before the rename; read once and migrated forward. */
@@ -144,6 +146,47 @@ function isObj(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x)
 }
 
+// Every field below may come from a hand-edited import or a half-written save, so nothing is taken on trust.
+const amount = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : fallback)
+const whole = (v: unknown) => Math.floor(amount(v))
+const share = (v: unknown) => Math.min(1, amount(v))
+const starCount = (v: unknown) => Math.min(3, Math.round(amount(v))) as 0 | 1 | 2 | 3
+const isTime = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+const isLevel = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= LEVELS_PER_GAME
+const isDay = (v: unknown): v is string => typeof v === 'string' && isValidDateKey(v)
+
+function cleanMode(m: Record<string, unknown>): PlayMode | null {
+  if (m.kind === 'endless') return { kind: 'endless' }
+  if (m.kind === 'daily' && isDay(m.date)) return { kind: 'daily', date: m.date }
+  if (m.kind === 'quest' && isDay(m.date) && whole(m.step) >= 1) return { kind: 'quest', date: m.date, step: whole(m.step) }
+  if (m.kind === 'level' && isLevel(m.level))
+    return { kind: 'level', level: m.level, ...(m.warmup === true && { warmup: true }), ...(m.challenge === true && { challenge: true }) }
+  return null
+}
+
+function cleanEntry(h: Record<string, unknown>): HistoryEntry | null {
+  const mode = isObj(h.mode) ? cleanMode(h.mode) : null
+  if (!mode || typeof h.id !== 'string' || !isTime(h.at) || !GAME_IDS.includes(h.gameId as GameId)) return null
+  return {
+    id: h.id,
+    at: h.at,
+    gameId: h.gameId as GameId,
+    mode,
+    score: amount(h.score),
+    accuracy: share(h.accuracy),
+    stars: starCount(h.stars),
+    xp: amount(h.xp),
+    timeMs: amount(h.timeMs),
+    completed: Boolean(h.completed),
+    isRecord: Boolean(h.isRecord),
+    // Left out of older entries on purpose: "unknown" is not the same as zero.
+    ...(typeof h.beatBest === 'boolean' && { beatBest: h.beatBest }),
+    ...(typeof h.correct === 'number' && { correct: whole(h.correct) }),
+    ...(typeof h.incorrect === 'number' && { incorrect: whole(h.incorrect) }),
+    ...(typeof h.modifiers === 'number' && { modifiers: whole(h.modifiers) }),
+  }
+}
+
 /**
  * Validate + repair a parsed save. Unknown or malformed sections fall back to
  * defaults so a partially corrupted save never crashes the app.
@@ -155,8 +198,8 @@ export function sanitizeSave(input: unknown): SaveData {
   const out: SaveData = {
     ...base,
     version: SCHEMA_VERSION,
-    createdAt: typeof d.createdAt === 'string' ? d.createdAt : base.createdAt,
-    updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : base.updatedAt,
+    createdAt: isTime(d.createdAt) ? d.createdAt : base.createdAt,
+    updatedAt: isTime(d.updatedAt) ? d.updatedAt : base.updatedAt,
   }
   if (isObj(d.stats)) {
     const s = d.stats as Record<string, unknown>
@@ -170,8 +213,8 @@ export function sanitizeSave(input: unknown): SaveData {
       totalTimeMs: Math.max(0, num('totalTimeMs')),
       currentStreak: Math.max(0, num('currentStreak')),
       bestStreak: Math.max(0, num('bestStreak')),
-      lastPlayedDate: typeof s.lastPlayedDate === 'string' ? s.lastPlayedDate : null,
-      activeDates: Array.isArray(s.activeDates) ? (s.activeDates as unknown[]).filter((x): x is string => typeof x === 'string').slice(-60) : [],
+      lastPlayedDate: isDay(s.lastPlayedDate) ? s.lastPlayedDate : null,
+      activeDates: Array.isArray(s.activeDates) ? (s.activeDates as unknown[]).filter(isDay).slice(-60) : [],
       daysPlayed: 0,
       perGame: emptyPerGame(),
     }
@@ -181,7 +224,7 @@ export function sanitizeSave(input: unknown): SaveData {
       for (const g of GAME_IDS) {
         const pg = (s.perGame as Record<string, unknown>)[g]
         if (isObj(pg)) {
-          const n = (k: string) => (typeof pg[k] === 'number' && Number.isFinite(pg[k]) ? (pg[k] as number) : 0)
+          const n = (k: string) => amount(pg[k])
           out.stats.perGame[g] = {
             plays: n('plays'),
             completions: n('completions'),
@@ -198,39 +241,40 @@ export function sanitizeSave(input: unknown): SaveData {
     for (const [k, v] of Object.entries(d.levels)) {
       if (!isObj(v)) continue
       const [g, lvl] = k.split(':')
-      if (!GAME_IDS.includes(g as GameId) || !/^\d+$/.test(lvl ?? '')) continue
-      const n = (key: string) => (typeof v[key] === 'number' && Number.isFinite(v[key]) ? (v[key] as number) : 0)
-      const stars = Math.min(3, Math.max(0, Math.round(n('stars')))) as 0 | 1 | 2 | 3
+      if (!GAME_IDS.includes(g as GameId) || !isLevel(Number(lvl)) || String(Number(lvl)) !== lvl) continue
+      const n = (key: string) => amount(v[key])
+      const stars = starCount(v.stars)
       out.levels[k] = {
         bestScore: n('bestScore'),
         stars,
         plays: n('plays'),
         completions: n('completions'),
-        bestAccuracy: n('bestAccuracy'),
-        bestTimeMs: typeof v.bestTimeMs === 'number' ? v.bestTimeMs : null,
-        lastPlayedAt: typeof v.lastPlayedAt === 'string' ? v.lastPlayedAt : base.updatedAt,
+        bestAccuracy: share(v.bestAccuracy),
+        bestTimeMs: typeof v.bestTimeMs === 'number' ? amount(v.bestTimeMs) : null,
+        lastPlayedAt: isTime(v.lastPlayedAt) ? v.lastPlayedAt : base.updatedAt,
       }
     }
   }
   if (isObj(d.achievements)) {
-    for (const [k, v] of Object.entries(d.achievements)) if (typeof v === 'string') out.achievements[k] = v
+    for (const [k, v] of Object.entries(d.achievements)) if (isTime(v)) out.achievements[k] = v
   }
   if (Array.isArray(d.history)) {
     out.history = (d.history as unknown[])
       .filter(isObj)
-      .filter((h) => typeof h.id === 'string' && GAME_IDS.includes(h.gameId as GameId) && isObj(h.mode))
-      .slice(0, HISTORY_LIMIT) as unknown as SaveData['history']
+      .map(cleanEntry)
+      .filter((h) => h !== null)
+      .slice(0, HISTORY_LIMIT)
   }
   if (isObj(d.daily)) {
     for (const [k, v] of Object.entries(d.daily)) {
-      if (!isObj(v) || !/^\d{4}-\d{2}-\d{2}$/.test(k) || !GAME_IDS.includes(v.gameId as GameId)) continue
+      if (!isObj(v) || !isDay(k) || !GAME_IDS.includes(v.gameId as GameId)) continue
       out.daily[k] = {
         date: k,
         gameId: v.gameId as GameId,
-        bestScore: typeof v.bestScore === 'number' ? v.bestScore : 0,
-        stars: (typeof v.stars === 'number' ? Math.min(3, Math.max(0, v.stars)) : 0) as 0 | 1 | 2 | 3,
-        plays: typeof v.plays === 'number' ? v.plays : 0,
-        completedAt: typeof v.completedAt === 'string' ? v.completedAt : null,
+        bestScore: amount(v.bestScore),
+        stars: starCount(v.stars),
+        plays: whole(v.plays),
+        completedAt: isTime(v.completedAt) ? v.completedAt : null,
         xpAwarded: Boolean(v.xpAwarded),
       }
     }
@@ -252,37 +296,37 @@ export function sanitizeSave(input: unknown): SaveData {
   }
   if (isObj(d.quests)) {
     for (const [k, v] of Object.entries(d.quests)) {
-      if (!isObj(v) || !/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(v.steps)) continue
+      if (!isObj(v) || !isDay(k) || !Array.isArray(v.steps)) continue
       const steps = (v.steps as unknown[])
         .filter(isObj)
-        .filter((st) => GAME_IDS.includes(st.gameId as GameId) && typeof st.level === 'number' && typeof st.seed === 'number')
+        .filter((st) => GAME_IDS.includes(st.gameId as GameId) && isLevel(st.level) && typeof st.seed === 'number' && Number.isFinite(st.seed))
         .map((st) => ({
           gameId: st.gameId as GameId,
           level: st.level as number,
           seed: st.seed as number,
           reason: typeof st.reason === 'string' ? st.reason : '',
-          score: typeof st.score === 'number' ? st.score : null,
-          stars: (typeof st.stars === 'number' ? Math.min(3, Math.max(0, st.stars)) : 0) as 0 | 1 | 2 | 3,
-          completedAt: typeof st.completedAt === 'string' ? st.completedAt : null,
+          score: typeof st.score === 'number' ? amount(st.score) : null,
+          stars: starCount(st.stars),
+          completedAt: isTime(st.completedAt) ? st.completedAt : null,
         }))
       if (steps.length === 0) continue
-      const rec: QuestRecord = { date: k, steps, completedAt: typeof v.completedAt === 'string' ? v.completedAt : null, bonusAwarded: Boolean(v.bonusAwarded) }
+      const rec: QuestRecord = { date: k, steps, completedAt: isTime(v.completedAt) ? v.completedAt : null, bonusAwarded: Boolean(v.bonusAwarded) }
       out.quests[k] = rec
     }
   }
   if (isObj(d.weekly)) {
     for (const [k, v] of Object.entries(d.weekly)) {
-      if (!isObj(v) || !/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(v.goals)) continue
+      if (!isObj(v) || !isDay(k) || !Array.isArray(v.goals)) continue
       const goals = (v.goals as unknown[])
         .filter(isObj)
-        .filter((g) => typeof g.id === 'string' && typeof g.target === 'number')
+        .filter((g) => typeof g.id === 'string' && amount(g.target) > 0)
         .map((g) => ({ id: g.id as string, target: g.target as number }))
       if (goals.length === 0) continue
       out.weekly[k] = {
         week: k,
         goals,
         awarded: Array.isArray(v.awarded) ? (v.awarded as unknown[]).filter((x): x is string => typeof x === 'string') : [],
-        completedAt: typeof v.completedAt === 'string' ? v.completedAt : null,
+        completedAt: isTime(v.completedAt) ? v.completedAt : null,
         bonusAwarded: Boolean(v.bonusAwarded),
       }
     }

@@ -41,10 +41,13 @@ let warnedPersist = false
 function notifyPersistFailure() {
   if (warnedPersist) return
   warnedPersist = true
-  // Lazy import keeps the store free of UI dependencies at module load.
-  void import('@/components/progression/Toasts').then(({ toast }) =>
-    toast.push({ kind: 'info', title: 'Progress not saved', body: 'Browser storage is full or blocked. Export a backup from Settings.' }),
-  )
+  onPersistFailure()
+}
+
+/** The app shell shows the notice; the store itself knows nothing about the interface. */
+let onPersistFailure = () => {}
+export function setPersistFailureHandler(run: () => void) {
+  onPersistFailure = run
 }
 
 function setState(next: SaveData) {

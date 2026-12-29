@@ -22,7 +22,8 @@ function recentAt(save: SaveData, gameId: GameId, level: number, n = 3): History
 }
 
 function levelOf(save: SaveData, h: HistoryEntry): number | null {
-  if (h.mode.kind === 'level') return h.mode.level
+  // A friend's challenge says nothing about which level suits this player.
+  if (h.mode.kind === 'level') return h.mode.challenge ? null : h.mode.level
   if (h.mode.kind === 'quest') return save.quests[h.mode.date]?.steps[h.mode.step - 1]?.level ?? null
   return null
 }
@@ -34,7 +35,7 @@ export function recommendedLevel(save: SaveData, gameId: GameId): Recommendation
 
   const allDone = (save.levels[levelKey(gameId, LEVELS_PER_GAME)]?.completions ?? 0) > 0
   // Work from the most recently played level rather than the frontier, so stepping back is possible.
-  const lastPlayed = save.history.find((h) => h.gameId === gameId && (h.mode.kind === 'level' || h.mode.kind === 'quest'))
+  const lastPlayed = save.history.find((h) => h.gameId === gameId && levelOf(save, h) !== null)
   const base = Math.min(unlocked, (lastPlayed && levelOf(save, lastPlayed)) || unlocked)
   const recent = recentAt(save, gameId, base)
 

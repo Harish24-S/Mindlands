@@ -79,7 +79,7 @@ export function DailyPage() {
       )}
 
       <div className="flex items-center justify-between">
-        <Link to={`/daily/${addDays(date, -1)}`} className="btn-ghost text-sm" aria-label="Previous day">
+        <Link to={`/daily/${addDays(date, -1)}`} className="btn-ghost text-sm" aria-label={`${formatDateShort(addDays(date, -1))}, previous day`}>
           <ChevronLeft size={16} /> {formatDateShort(addDays(date, -1))}
         </Link>
         <button
@@ -98,7 +98,11 @@ export function DailyPage() {
           <Share2 size={16} /> {copied ? 'Link copied!' : 'Share challenge'}
         </button>
         {!isToday ? (
-          <Link to={addDays(date, 1) === today ? '/daily' : `/daily/${addDays(date, 1)}`} className="btn-ghost text-sm" aria-label="Next day">
+          <Link
+            to={addDays(date, 1) === today ? '/daily' : `/daily/${addDays(date, 1)}`}
+            className="btn-ghost text-sm"
+            aria-label={`${formatDateShort(addDays(date, 1))}, next day`}
+          >
             {formatDateShort(addDays(date, 1))} <ChevronRight size={16} />
           </Link>
         ) : (
@@ -138,9 +142,15 @@ export function DailyPage() {
                           : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.05]',
                       d === date && 'ring-1 ring-cyan-400/50',
                     )}
-                    aria-label={`${formatDateLong(d)}: ${r?.completedAt ? `completed, ${r.bestScore} points` : r ? 'attempted' : 'not played'}`}
+                    aria-label={`${formatDateShort(d)}: ${r?.completedAt ? `completed, ${r.bestScore} points` : r ? 'attempted' : 'not played'}`}
                   >
-                    <span className="text-xs text-ink-300 leading-tight">{formatDateShort(d)}</span>
+                    <span className="flex flex-col sm:flex-row sm:gap-1 text-xs text-ink-300 leading-tight">
+                      {formatDateShort(d)
+                        .split(' ')
+                        .map((part) => (
+                          <span key={part}>{part}</span>
+                        ))}
+                    </span>
                     <G size={14} className="text-ink-200" />
                     {r?.completedAt ? <Check size={12} className="text-emerald-400" /> : <span className="size-3" />}
                   </Link>

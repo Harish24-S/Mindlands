@@ -8,7 +8,8 @@ export const GAME_IDS: GameId[] = ['focus-finder', 'memory-matrix', 'pattern-pul
 export type Tier = 'Beginner' | 'Intermediate' | 'Advanced' | 'Expert'
 
 export type PlayMode =
-  | { kind: 'level'; level: number; warmup?: boolean }
+  /** `challenge`: opened from a friend's code. Fixed settings, and playable before the level is unlocked. */
+  | { kind: 'level'; level: number; warmup?: boolean; challenge?: boolean }
   | { kind: 'endless' }
   | { kind: 'daily'; date: string }
   /** Personalised Daily Quest step (1–3). The step's level/seed live in the quest record. */

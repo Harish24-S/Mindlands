@@ -222,6 +222,14 @@ Automated, repeatable checks (all passing at the time of writing):
 - **Security headers** (`public/_headers`): nosniff, frame-options, referrer-policy, permissions-policy. Add a CSP after enabling AdSense.
 - **Advertising**: disabled unless `VITE_ADS_ENABLED=true` *and* publisher/slot IDs are set; no script is loaded and nothing renders otherwise. Approval is not assumed anywhere in the UI or copy.
 
+## Testing
+
+- `npm test`: unit tests for game logic, scoring, difficulty, progression and saves.
+- `npm run test:e2e`: browser tests against the production build, so run `npm run build` first. The first time, also run `npx playwright install chromium`. Playwright is a development tool only; nothing from it ships.
+- Latest audit: `Mindlands_PRODUCT_QUALITY_REPORT.md`.
+
+Rules the tests hold: a level counts as cleared only with 4 in 10 right (`clearedLevel`), XP parts equal the total, every save field is validated in `sanitizeSave`, and cleared Endless stages survive leaving.
+
 ## Testing done
 
 - `src/__tests__/engagement.test.ts` — recommendations (open levels only, one per game, deterministic, quoted facts match the save), quest length and non-repetition across 40 days at several skill levels, weekly tiers and reachability, Remix gating, first score vs beaten best, local-day bucketing, XP ledger = total, days-played migration, frames, what's new, sessions. The suite passes in UTC, Asia/Kolkata and America/Los_Angeles.

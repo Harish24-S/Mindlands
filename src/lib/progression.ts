@@ -1,7 +1,7 @@
 import type { GameId, GameResult, HistoryEntry, SaveData } from '@/types'
 import { evaluateAchievements, type AchievementContext } from './achievements'
 import { addDays, dayOf, daysBetween, todayKey } from './dailyChallenge'
-import { calcLevelXp, calcStars, DAILY_XP, ENDLESS_STAGE_XP, LEVELS_PER_GAME, playerLevelFromXp, type XpBreakdown } from './scoring'
+import { calcLevelXp, calcStars, DAILY_XP, ENDLESS_STAGE_XP, LEVELS_PER_GAME, REPLAY_XP, playerLevelFromXp, type XpBreakdown } from './scoring'
 import { QUEST_BONUS_XP, QUEST_STEP_XP } from './quest'
 import { recordSession, type Decision } from './difficulty'
 import { HISTORY_LIMIT } from './storage'
@@ -60,7 +60,10 @@ export function totalStars(save: SaveData): number {
 function updateStreak(save: SaveData, date: string): { streak: number; extended: boolean } {
   const s = save.stats
   if (s.lastPlayedDate === date) return { streak: s.currentStreak, extended: false }
-  if (s.lastPlayedDate && daysBetween(s.lastPlayedDate, date) === 1) {
+  const gap = s.lastPlayedDate ? daysBetween(s.lastPlayedDate, date) : null
+  // Flying west can put the local date back a day. That isn't a missed day.
+  if (gap === -1) return { streak: s.currentStreak, extended: false }
+  if (gap === 1) {
     s.currentStreak += 1
   } else {
     s.currentStreak = 1
@@ -138,7 +141,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
     const wasCompletedBefore = rec.completions > 0
     const nextWasUnlocked = level < LEVELS_PER_GAME && wasCompletedBefore
     if (awardLevelXp) {
-      xp = calcLevelXp({ level, stars, accuracy: result.accuracy, previousStars: rec.stars, previousCompletions: rec.completions })
+      xp = calcLevelXp({ level, stars, accuracy: result.accuracy, previousStars: rec.stars, previousCompletions: rec.completions, tried: result.correct > 0 })
     }
     isNewRecord = result.score > rec.bestScore && result.score > 0
     save.levels[key] = {
@@ -160,7 +163,14 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
     }
   }
 
-  if (result.mode.kind === 'level') {
+  if (result.mode.kind === 'level' && result.mode.challenge && !isLevelUnlocked(prev, result.gameId, result.mode.level)) {
+    // A friend's code for a level this player hasn't reached: a real play, but it must not open the level after it.
+    if (result.completed) {
+      pg.completions += 1
+      save.stats.gamesCompleted += 1
+      xp = { ...xp, base: REPLAY_XP, total: REPLAY_XP, note: 'Challenge played' }
+    } else xp = { ...xp, note: 'Challenge not cleared' }
+  } else if (result.mode.kind === 'level') {
     applyLevel(result.mode.level, true)
     if (result.mode.warmup && result.completed) save.profile.warmupDone = true
   } else if (result.mode.kind === 'quest') {
@@ -295,7 +305,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
     if (wxp) {
       save.stats.totalXp += wxp
       entry.xp += wxp
-      xp = { ...xp, total: xp.total + wxp, weeklyBonus: wxp }
+      xp = { ...xp, total: xp.total + wxp, weeklyBonus: wxp, note: `${xp.note}, plus ${wxp} for your weekly goals` }
     }
     if (newly.length) weekly = { goalsDone: newly.map((g) => g.title), xp: wxp, completedWeek }
   }
@@ -327,7 +337,7 @@ export function recordResult(prev: SaveData, result: GameResult, now = new Date(
   // challenge must stay identical for everyone, Endless has its own ramp, and the warm-up is a taster.
   let adaptive: RecordOutcome['adaptive']
   const adaptLevel =
-    result.mode.kind === 'level' && !result.mode.warmup
+    result.mode.kind === 'level' && !result.mode.warmup && !result.mode.challenge
       ? result.mode.level
       : result.mode.kind === 'quest'
         ? (save.quests[result.mode.date]?.steps[result.mode.step - 1]?.level ?? null)

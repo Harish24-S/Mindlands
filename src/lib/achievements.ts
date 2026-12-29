@@ -1,6 +1,6 @@
 import type { GameId, SaveData } from '@/types'
 import { GAME_IDS } from '@/types'
-import { LEVELS_PER_GAME } from './scoring'
+import { LEVELS_PER_GAME, playerLevelFromXp } from './scoring'
 
 export interface AchievementDef {
   id: string
@@ -299,7 +299,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: 'Reach player level 5.',
     icon: 'trending-up',
     tier: 'silver',
-    check: (s) => s.stats.totalXp >= 850, // xpForLevel(5) ≈ 100·4^1.55
+    check: (s) => playerLevelFromXp(s.stats.totalXp).level >= 5,
   },
 ]
 

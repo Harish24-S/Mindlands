@@ -295,7 +295,7 @@ export function GuidesIndexPage() {
               <BookOpen size={18} />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="font-display font-bold text-white text-lg leading-snug">{g.title}</h2>
+              <h2 className="!mt-0 !mb-0 font-display font-bold !text-lg leading-snug">{g.title}</h2>
               <p className="text-sm text-ink-300 mt-1">{g.description}</p>
               <div className="text-xs text-ink-400 mt-2">{g.minutes} min read</div>
             </div>

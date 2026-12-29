@@ -220,7 +220,7 @@ describe('share cards & challenge codes', () => {
     expect(parseChallengeCode('XX7-ABC')).toBeNull()
     expect(parseChallengeCode('PP13-ABC')).toBeNull()
     expect(parseChallengeCode('hello')).toBeNull()
-    expect(challengeUrl('https://x.test', 'pattern-pulse', 7, 123456789)).toBe('https://x.test/play/pattern-pulse/7?seed=21i3v9')
+    expect(challengeUrl('https://x.test', 'pattern-pulse', 7, 123456789)).toBe('https://x.test/play/pattern-pulse/7?seed=21i3v9&challenge=1')
   })
 
   it('share text never claims a leaderboard and includes the code', () => {

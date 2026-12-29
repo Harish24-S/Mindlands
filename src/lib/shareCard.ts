@@ -56,7 +56,7 @@ export function parseChallengeCode(raw: string): { gameId: GameId; level: number
 }
 
 export function challengeUrl(origin: string, gameId: GameId, level: number, seed: number): string {
-  return `${origin}/play/${gameId}/${level}?seed=${seedToCode(seed)}`
+  return `${origin}/play/${gameId}/${level}?seed=${seedToCode(seed)}&challenge=1`
 }
 
 // ---- Canvas rendering -----------------------------------------------------

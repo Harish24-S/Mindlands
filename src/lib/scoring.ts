@@ -50,6 +50,18 @@ export function starScoreCutoffs(targetScore: number) {
   }
 }
 
+/** Share of a level a player has to get right for it to count as cleared. Guessing one of four gets about a quarter. */
+export const CLEAR_SHARE = 0.4
+
+/**
+ * Whether a level was cleared. Reaching the end isn't enough: a level left running, or tapped at
+ * random, must not hand out stars, XP and the next level. `chances` is every decision the level asked for.
+ */
+export function clearedLevel(correct: number, chances: number): boolean {
+  return correct > 0 && chances > 0 && correct / chances >= CLEAR_SHARE
+}
+
+/** The parts always add up to `total` (before quest and weekly bonuses, which the note and `weeklyBonus` carry). */
 export interface XpBreakdown {
   base: number
   accuracyBonus: number
@@ -80,28 +92,28 @@ export function calcLevelXp(args: {
   accuracy: number
   previousStars: 0 | 1 | 2 | 3
   previousCompletions: number
+  /** False when nothing was answered correctly, so an untouched game earns nothing. */
+  tried?: boolean
 }): XpBreakdown {
   const { level, stars, accuracy, previousStars, previousCompletions } = args
   if (stars === 0) {
-    const consolation = previousCompletions === 0 ? 5 : 0
-    return { base: 0, accuracyBonus: 0, starBonus: 0, firstClearBonus: consolation, total: consolation, note: 'Level not completed' }
+    const consolation = previousCompletions === 0 && args.tried !== false ? 5 : 0
+    return { base: consolation, accuracyBonus: 0, starBonus: 0, firstClearBonus: 0, total: consolation, note: 'Level not completed' }
   }
   const improved = stars > previousStars
   if (!improved && previousCompletions > 0) {
     return { base: REPLAY_XP, accuracyBonus: 0, starBonus: 0, firstClearBonus: 0, total: REPLAY_XP, note: 'Replay — improve your stars for full XP' }
   }
+  if (previousCompletions > 0) {
+    // Only award the star improvement delta on replays.
+    const gain = (stars === 3 ? 50 : 15) - (previousStars === 2 ? 15 : 0)
+    return { base: REPLAY_XP, accuracyBonus: 0, starBonus: gain, firstClearBonus: 0, total: REPLAY_XP + gain, note: 'Improved stars' }
+  }
   const base = Math.round(BASE_LEVEL_XP * TIER_MULTIPLIER[tierForLevel(level)])
   const accuracyBonus = accuracy >= 0.95 ? Math.round(base * 0.3) : 0
   const starBonus = stars === 3 ? 50 : stars === 2 ? 15 : 0
-  const firstClearBonus = previousCompletions === 0 ? 25 : 0
-  let total = base + accuracyBonus + starBonus + firstClearBonus
-  let note = previousCompletions === 0 ? 'First clear' : 'Improved stars'
-  if (previousCompletions > 0 && improved) {
-    // Only award the star improvement delta on replays.
-    total = starBonus - (previousStars === 2 ? 15 : 0) + REPLAY_XP
-    note = 'Improved stars'
-  }
-  return { base, accuracyBonus, starBonus, firstClearBonus, total, note }
+  const firstClearBonus = 25
+  return { base, accuracyBonus, starBonus, firstClearBonus, total: base + accuracyBonus + starBonus + firstClearBonus, note: 'First clear' }
 }
 
 /** Cumulative XP required to reach player level `n` (level 1 = 0). */

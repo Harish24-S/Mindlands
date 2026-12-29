@@ -22,7 +22,7 @@ const SEO: Record<GameId, { title: string; description: string; intro: string; t
     faq: [
       {
         q: 'What happens if time runs out?',
-        a: 'The round ends, missed targets are highlighted briefly, and the next round begins. You still complete the level; you just forfeit that round’s time bonus.',
+        a: 'The round ends, missed targets are highlighted briefly, and the next round begins. You lose that round’s time bonus, and the missed targets count against your accuracy. Find at least 4 in 10 overall to clear the level.',
       },
       {
         q: 'Why do tiles look so similar at higher levels?',

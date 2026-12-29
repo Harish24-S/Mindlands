@@ -20,7 +20,7 @@ export function ChallengeCodeEntry({ className }: { className?: string }) {
       setError('That doesn’t look like a challenge code. They look like FF7-K3Q9Z.')
       return
     }
-    navigate(`/play/${parsed.gameId}/${parsed.level}?seed=${seedToCode(parsed.seed)}`)
+    navigate(`/play/${parsed.gameId}/${parsed.level}?seed=${seedToCode(parsed.seed)}&challenge=1`)
   }
 
   return (
@@ -31,7 +31,9 @@ export function ChallengeCodeEntry({ className }: { className?: string }) {
           Got a challenge code?
         </h2>
       </div>
-      <p className="text-sm text-ink-300 mt-1">Friends can share a code from any results screen. Enter it to play the exact same puzzle and compare scores.</p>
+      <p className="text-sm text-ink-300 mt-1">
+        Friends can share a code from any results screen. Enter it to play the same puzzle and compare scores, even on a level you haven’t reached.
+      </p>
       <div className="mt-3 flex flex-col sm:flex-row gap-2">
         <label className="sr-only" htmlFor="challenge-code">
           Challenge code

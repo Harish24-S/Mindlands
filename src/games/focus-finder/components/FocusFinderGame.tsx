@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn'
 import { createRng } from '@/lib/random'
 import { createInputGuard, gridMove } from '@/lib/stage'
 import { median } from '@/lib/difficulty'
+import { clearedLevel } from '@/lib/scoring'
 import type { GameComponentProps } from '../../types'
 import type { FocusFinderConfig } from '../config'
 import { COLOR_HEX, correctPoints, describeSym, generateRounds, POINTS, roundBonus, type PaletteColor } from '../logic'
@@ -56,6 +57,8 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
   const tapTimes = useRef<number[]>([])
   const lastTapAt = useRef<number | null>(null)
   const missedCount = useRef(0)
+  const wrongTimers = useRef<number[]>([])
+  useEffect(() => () => wrongTimers.current.forEach(clearTimeout), [])
   const [guard] = useState(createInputGuard)
   const announce = useAnnounce()
 
@@ -117,7 +120,9 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
   }, [elapsed, phase, phaseStart, roundIndex, rounds.length, now])
 
   const endRound = useCallback(
-    (complete: boolean, foundCount: number) => {
+    (complete: boolean) => {
+      // The last tap and the timer can land together; whichever comes first decides the round.
+      if (!guard.once(`end:${roundIndex}`)) return
       const bonus = complete ? roundBonus(timeLeft / roundMs) : 0
       if (bonus > 0) {
         setScore((s) => s + bonus)
@@ -136,28 +141,29 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       setRoundResult({ bonus, complete })
       setPhase('roundEnd')
       setPhaseStart(now())
-      void foundCount
     },
-    [timeLeft, roundMs, round, found, now, bump, announce],
+    [timeLeft, roundMs, round, roundIndex, found, now, bump, announce, guard],
   )
 
   // Time out.
   useEffect(() => {
-    if (phase === 'play' && timeLeft <= 0) endRound(false, found.size)
-  }, [phase, timeLeft, endRound, found.size])
+    if (phase === 'play' && timeLeft <= 0) endRound(false)
+  }, [phase, timeLeft, endRound])
 
   // Finish.
   useEffect(() => {
     if (phase !== 'done' || finished.current) return
     finished.current = true
-    const total = correct + incorrect
+    // A target nobody found is a miss, just as a timeout is in the other games.
+    const errors = incorrect + missedCount.current
+    const total = correct + errors
     onFinish({
       score,
       correct,
-      incorrect,
+      incorrect: errors,
       accuracy: total ? correct / total : 0,
       timeMs: now(),
-      completed: true,
+      completed: clearedLevel(correct, total),
       maxCombo,
       extras: { medianResponseMs: median(tapTimes.current) ?? 0, missedTargets: missedCount.current },
     })
@@ -195,7 +201,7 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       } else if (nextFound.size < round.targetCount) {
         playHit('focus-finder', combo + 1)
       }
-      if (nextFound.size >= round.targetCount) endRound(true, nextFound.size)
+      if (nextFound.size >= round.targetCount) endRound(true)
       else if (round.mode !== 'shift' || nextFound.size !== round.shiftAfter) announce(`Found. ${nextFound.size} of ${round.targetCount}.`)
     } else {
       if (guard.isDoubleTap(`${roundIndex}:${id}`, at)) return
@@ -206,13 +212,15 @@ export function FocusFinderGame({ config, seed, paused, modifiers, onFinish, onR
       setIncorrect((c) => c + 1)
       bump(POINTS.wrong)
       playSound('wrong')
-      window.setTimeout(() => {
-        setWrong((w) => {
-          const n = new Set(w)
-          n.delete(id)
-          return n
-        })
-      }, 700)
+      wrongTimers.current.push(
+        window.setTimeout(() => {
+          setWrong((w) => {
+            const n = new Set(w)
+            n.delete(id)
+            return n
+          })
+        }, 700),
+      )
     }
   }
 

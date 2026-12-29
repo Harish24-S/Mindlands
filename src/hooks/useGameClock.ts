@@ -51,24 +51,3 @@ export function useGameClock(running: boolean) {
 
   return { elapsed, now, reset }
 }
-
-/**
- * Run a callback once when the clock passes `at` (ms). Pause-safe because it
- * is evaluated against the game clock, not wall time.
- */
-export function useClockTimeout(elapsed: number, at: number | null, cb: () => void) {
-  const fired = useRef<number | null>(null)
-  const cbRef = useRef(cb)
-  cbRef.current = cb
-  useEffect(() => {
-    if (at === null) {
-      fired.current = null
-      return
-    }
-    if (fired.current === at) return
-    if (elapsed >= at) {
-      fired.current = at
-      cbRef.current()
-    }
-  }, [elapsed, at])
-}

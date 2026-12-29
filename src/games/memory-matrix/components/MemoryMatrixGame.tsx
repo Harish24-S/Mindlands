@@ -86,7 +86,7 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
 
   const bump = useCallback((v: number) => setDelta({ value: v, key: Date.now() + Math.random() }), [])
 
-  // Which tile is lit during playback (derived from the clock, so pausing is impossible mid-show by design).
+  // Which tile is lit during playback (derived from the clock, so a pause stops it exactly where it is).
   const patternLit = isPattern && phase === 'show' && elapsed - phaseStart - SHOW_LEAD_MS >= 0 && elapsed - phaseStart - SHOW_LEAD_MS < patternShowMs
   const litIndex = useMemo(() => {
     if (phase !== 'show' || isPattern) return -1
@@ -118,6 +118,8 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
         setPhase('done')
       } else {
         setRoundIndex((i) => i + 1)
+        // Together with the index: growing the length earlier would build a round nobody plays.
+        if (roundOutcome?.ok) setSuccesses((n) => n + 1)
         setStep(0)
         setTapped(new Set())
         setReveal(null)
@@ -126,7 +128,7 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
         setPhaseStart(now())
       }
     }
-  }, [elapsed, phase, phaseStart, showDuration, lives, roundIndex, totalRounds, now])
+  }, [elapsed, phase, phaseStart, showDuration, lives, roundIndex, totalRounds, roundOutcome, now])
 
   useEffect(() => {
     if (phase !== 'done' || finished.current) return
@@ -175,7 +177,6 @@ export function MemoryMatrixGame({ config, seed, paused, modifiers, onFinish, on
         })
         setBestLen((b) => Math.max(b, round.length))
         setRoundsCleared((r) => r + 1)
-        setSuccesses((n) => n + 1)
         setRoundOutcome({ ok: true, points: pts })
         setPhase('roundEnd')
         setPhaseStart(now())

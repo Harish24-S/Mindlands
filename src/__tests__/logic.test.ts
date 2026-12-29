@@ -83,11 +83,11 @@ describe('storage', () => {
       version: 1,
       stats: { totalXp: 'NaN' },
       levels: { 'focus-finder:1': { stars: 9, bestScore: 100 } },
-      achievements: { x: 1, y: 'now' },
+      achievements: { x: 1, y: 'now', z: '2026-12-01T10:00:00.000Z' },
     })
     expect(s.stats.totalXp).toBe(0)
     expect(s.levels['focus-finder:1'].stars).toBe(3)
-    expect(s.achievements).toEqual({ y: 'now' })
+    expect(s.achievements).toEqual({ z: '2026-12-01T10:00:00.000Z' })
   })
   it('import rejects non-save json', () => {
     expect(() => parseImportJson('{"hello":1}')).toThrow()
